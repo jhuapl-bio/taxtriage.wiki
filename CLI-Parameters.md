@@ -1,0 +1,228 @@
+# CLI Parameters
+
+Complete reference for all TaxTriage parameters, organized by category. Parameters prefixed with `--` are pipeline parameters (double hyphen); Nextflow-native flags use a single hyphen (e.g., `-resume`, `-profile`).
+
+---
+
+## Input and Sample Information
+
+| Parameter | Description |
+|---|---|
+| `--input <samplesheet.csv>` | CSV samplesheet. See [Samplesheet](Samplesheet) for column reference. |
+| `--outdir <path>` | Output directory (will be created if it doesn't exist). |
+| `--fastq_1 <path>` | Path to the primary FASTQ file. Required if `--input` is not provided (single-sample mode). |
+| `--fastq_2 <path>` | Path to the second FASTQ file for paired-end Illumina. Optional. |
+| `--platform [ILLUMINA,OXFORD,PACBIO]` | Sequencing platform. Defaults to `ILLUMINA` if not specified. |
+| `--type <str>` | Sample body site (e.g., `blood`, `stool`). See [Samplesheet → Sample Types](Samplesheet#sample-types). |
+| `--sample <name>` | Sample name for single-sample runs. Defaults to `"sample"`. |
+| `--sequencing_summary <path>` | Path to a Nanopore sequencing summary file for pycoQC plotting. |
+| `--demux` | Required when the samplesheet `fastq_1` column contains a **directory** rather than individual files. |
+| `--meta <path>` | Path to a separate metadata CSV file. See [Samplesheet → Metadata](Samplesheet#metadata-support). |
+
+---
+
+## Workflow Control and Execution
+
+| Parameter | Description |
+|---|---|
+| `-resume` | Resume from cached intermediate results. |
+| `-latest` | Pull the latest commit from the specified branch at runtime. |
+| `-r [main, stable, 1.x.x]` | Specify the GitHub branch or version tag. |
+| `-profile [local,test,docker,singularity]` | One or more execution profiles, comma-separated. |
+| `--max_memory <N>GB` | Maximum RAM allocated to the pipeline. Kraken2 requires at least as much RAM as the database size. |
+| `--max_cpus <N>` | Maximum number of CPU cores. |
+| `--low_memory` | Load the Kraken2 database from disk via I/O rather than into RAM (much slower but lower memory). |
+
+---
+
+## Preprocessing and Read Filtering
+
+| Parameter | Description |
+|---|---|
+| `--trim` | Enable adapter trimming (`"true"` or `"false"`). Defaults to `false`. |
+| `--skip_fastp` | Skip quality filtering with fastp entirely. |
+| `--minq <N>` | Minimum read quality score. Default: `7` for ONT, `20` for Illumina. Disabled when `--skip_fastp` is set. |
+| `--subsample <N>` | Subsample to N reads per sample before classification. Useful for very large datasets. |
+| `--downsample` | Use BBNorm (bbmap) to reduce redundant reads. Recommended for deep sequencing (e.g., >40 GB/sample). |
+| `--decompress_pre_megahit` | Decompress reads before MEGAHIT assembly. Required for some HPC environments with I/O errors at this step. |
+
+---
+
+## Taxonomic Classification and Databases
+
+| Parameter | Description |
+|---|---|
+| `--db <path_or_name>` | Kraken2 database. Provide a local path to a directory containing `.k2d` files, or a preset name with `--download_db`. |
+| `--download_db` | Auto-download the preset database named in `--db` to `--outdir`. |
+| `--download_taxdump` | Download NCBI taxonomy `nodes.dmp` and `names.dmp`. Adds genus information to the PDF report. |
+| `--taxdump <dir>` | Use a local NCBI taxonomy dump directory. |
+| `--k2_confidence <float>` | Minimum Kraken2 confidence score to classify a read. See [Kraken2 confidence docs](https://github.com/DerrickWood/kraken2/blob/master/docs/MANUAL.markdown#confidence-scoring). |
+| `--skip_kraken2` | Skip Kraken2 classification. Must provide `--reference_fasta` or `--organisms`. |
+| `--centrifuge` | Use Centrifuge instead of Kraken2 (specify Centrifuge DB with `--db`). |
+| `--organisms "<taxid1 taxid2>"` | Force-include specific organisms by taxid or name, separated by spaces. |
+| `--organisms_file <file>` | A file listing organisms (taxids or names) to include. |
+| `--fuzzy` | Match organism names by fuzzy string matching rather than exact taxid. |
+| `--top_per_taxa "<taxid:amount:rank>"` | Minimum species count per parent taxon. Example: `"10239:20:S 2:20:S"` = ≥20 viral and ≥20 bacterial species. Rank codes: `G`, `S`, `P`, `F`, `O`, `C`. |
+| `--top_hits_count <N>` | Minimum top hits per rank level. If `--top_per_taxa` produces a larger set, that takes priority. |
+
+### Supported Downloadable Databases
+
+| Name | Size | URL |
+|---|---|---|
+| `standard8` | 7.5 GB | [Download](https://genome-idx.s3.amazonaws.com/kraken/k2_standard_08gb_20230605.tar.gz) |
+| `viral` | 553 MB | [Download](https://genome-idx.s3.amazonaws.com/kraken/k2_viral_20230605.tar.gz) |
+| `flukraken2` | 180 MB | [Download](https://media.githubusercontent.com/media/jhuapl-bio/mytax/master/databases/flukraken2.tar.gz) |
+| `test` | 112 MB | [Download](https://github.com/jhuapl-bio/datasets/raw/main/databases/kraken2/test_metagenome.tar.gz) |
+| `minikraken2` | 7.5 GB | [Download](https://genome-idx.s3.amazonaws.com/kraken/minikraken2_v2_8GB_201904.tgz) |
+| `pluspf` | 77 GB | [Download](https://genome-idx.s3.amazonaws.com/kraken/k2_pluspf_20240112.tar.gz) |
+| `pluspf8` | 7.5 GB | [Download](https://genome-idx.s3.amazonaws.com/kraken/k2_pluspf_08gb_20240112.tar.gz) |
+| `eupath` | 11 GB | [Download](https://genome-idx.s3.amazonaws.com/kraken/k2_eupathdb48_20230407.tar.gz) |
+| `centrifuge refseq` | 7 GB | [Download](https://genome-idx.s3.amazonaws.com/centrifuge/p_compressed%2Bh%2Bv.tar.gz) |
+
+Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://benlangmead.github.io/aws-indexes/k2)
+
+---
+
+## Reference Selection and Assemblies
+
+| Parameter | Description |
+|---|---|
+| `--reference_fasta <path>` | Local FASTA file, space-separated list of FASTA files, or directory. Header format must be `>accession description` (space between accession and organism name). |
+| `--recursive_reference` | Search `--reference_fasta` directory recursively. |
+| `--get_variants` | Run mpileup for variant calling. Auto-enabled with `--reference_assembly`. |
+| `--assembly <path_or_url>` | Local or remote NCBI RefSeq assembly summary file. Use when NCBI is unreachable or for air-gapped runs. |
+| `--use_denovo` | Enable de novo assembly (MEGAHIT for Illumina, FLYE for ONT). Disabled by default. |
+| `--use_megahit_longreads` | Use MEGAHIT instead of FLYE for ONT de novo assembly. |
+| `--reference_assembly` | Enable reference-based assembly with variant calling. Disabled by default. |
+| `--generate_iss` | Generate InSilicoSeq (Illumina) simulated reads for benchmarking. |
+| `--generate_nanosim` | Generate NanoSim (ONT) simulated reads for benchmarking. |
+| `--nanosim_training <path>` | Required with `--generate_nanosim`. Path to the NanoSim model directory. |
+| `--thresholds_json <path>` | JSON file with optimal TASS weights per sample type and platform. Defaults to `assets/sampletype_best_thresholds.json`. |
+
+> ⚠️ The `--reference_fasta` FASTA header **must** follow NCBI's format: `>NC_003663.2 Cowpox virus, complete genome`. The accession is followed by a space and then the organism description.
+
+---
+
+## Alignment and Mapping
+
+| Parameter | Description |
+|---|---|
+| `--minmapq <N>` | Minimum mapping quality (MAPQ) for aligned reads. Default: `5`. |
+| `--min_mapq_host <N>` | Minimum MAPQ for host read removal. Only active with `--remove_reference_file`. |
+| `--mmap2_window <N>` | Minimap2 window size. Default: `10`. |
+| `--mmap2_fraction_filter <float>` | Minimap2 fraction filter for repetitive minimizers. Default: `0.0009`. |
+| `--skip_realignment` | Skip the realignment step. No alignment metrics report will be generated. |
+| `--use_bt2` | Use Bowtie2 instead of minimap2 for Illumina reads. |
+| `--no_split_prefix` | Disable minimap2 `split-prefix` mode. Reduces RAM savings but may improve speed. |
+| `--loose` | Less sensitive false-positive removal — compares signatures across aligned queries only rather than whole genomes. Useful for samples with many variants. Slower and more I/O intensive. |
+
+---
+
+## Host Removal
+
+| Parameter | Description |
+|---|---|
+| `--genome <key>` | Auto-download an iGenomes reference for host removal (e.g., `GRCh37`, `BDGP6`, `GRCz10`). |
+| `--remove_reference_file <path>` | FASTA file — reads aligned to these accessions are removed. |
+| `--include_singletons_hostremoval` | Retain singleton reads during paired-end host removal. Default: `FALSE`. Ignored for MEGAHIT/diamond runs. |
+
+---
+
+## Pathogen Discovery and Reporting Filters
+
+| Parameter | Description |
+|---|---|
+| `--pathogens <path>` | Custom pathogen annotation sheet (same format as `assets/pathogen_sheet.csv`). |
+| `--get_pathogens` | Use the pathogen FASTA file for alignment instead of Kraken2 top hits. Default: `FALSE`. |
+| `--remove_taxids "<ids>"` | Space-separated list of taxids to remove from Kraken2 output. Use `"9606"` to remove human. |
+| `--compress_species` | Collapse all ODR annotations to species level. Default: `FALSE`. |
+| `--show_commensals` | Show commensal organisms in the final report. Default: hidden. |
+| `--show_potentials` | Show potential pathogens in the final report. Default: hidden. |
+| `--show_unidentified` | Show unannotated organisms in the final report. Default: hidden. |
+| `--add_irregular_top_hits` | Add organisms with irregular abundance distributions (z-score outliers) to top hits. Default: `false`. |
+| `--distributions <path>` | Custom `.tsv.gz` or `.tsv` abundance distributions file (replaces HMP defaults). |
+| `--min_conf <float>` | Minimum TASS confidence score to appear in the PDF report. |
+| `--negative <name>` | Override all non-control samples to use this negative control name (from samplesheet). |
+| `--positive <name>` | Override all non-control samples to use this positive control name. |
+
+---
+
+## TASS Scoring and Threshold Parameters
+
+| Parameter | Description |
+|---|---|
+| `--gini_weight <float>` | Weight for the Gini coefficient (coverage distribution inequality). |
+| `--breadth_weight <float>` | Weight for log-based breadth of coverage score. |
+| `--minhash_weight <float>` | Weight for minhash false-positive filtering score. |
+| `--mapq_weight <float>` | Weight for MAPQ normalization score. Disabled by default. |
+| `--hmp_weight <float>` | Weight for HMP abundance percentile. Recommend disabling for unknown sample types. |
+| `--disparity_score_weight <float>` | Bonus weight for more prevalent organisms. Unused by default. |
+| `--dispersion_factor <float>` | Dispersion factor in TASS score calculation. |
+| `--reward_factor <float>` | Reward factor in TASS score calculation. |
+| `--disable_auto_weights` | Disable clinically derived best cutoffs. Uses manual or default values instead. |
+| `--ani_threshold <float>` | ANI threshold for strain/species similarity. Default: `0.95` (95%). |
+
+See [TASS Scoring](TASS-Scoring) for a full explanation of how each metric contributes.
+
+---
+
+## Annotation and Functional Analysis
+
+| Parameter | Description |
+|---|---|
+| `--annotate` | Enable VF/AMR annotation (also triggers de novo assembly). Default: `false`. |
+| `--annotate_proteins <path>` | FAA file of proteins for annotation. Default: `assets/bvbrc_specialty_genes_with_sequences_taxids_and_sites.faa`. |
+| `--annotate_meta <path>` | Metadata TSV for annotation proteins. Default: `assets/bvbrc_specialty_genes_with_sequences_taxids_and_sites.tsv`. |
+| `--pident <float>` | Minimum percent identity for annotation hits. Default: `75`. |
+
+---
+
+## MicroBERT and AI/ML Predictions
+
+| Parameter | Description |
+|---|---|
+| `--microbert <path>` | Path to a MicroBERT model directory to enable AI/ML-based taxonomic predictions. |
+| `--microbert_maxlen <N>` | Maximum sequence chunk length for MicroBERT. Default: `2000` (2 kb). |
+
+See [Pipeline Modules → MicroBERT](Pipeline-Modules#microbert-module-optional) for setup details.
+
+---
+
+## Output, Reporting, and Visualization
+
+| Parameter | Description |
+|---|---|
+| `--skip_plots` | Skip all plots. |
+| `--skip_multiqc` | Skip MultiQC report generation. |
+| `--skip_matrix` | Skip ANI similarity matrix (faster compute). |
+| `--integrate_strains_table` | Merge strain rows into the same table row as the parent species. Default: `false` (separate table). |
+| `--sort_alphabetical` | Sort PDF tables alphabetically by organism name instead of High Consequence then TASS score. |
+| `--no_subkey` | Do not split organisms into species and strain sub-tables. |
+
+---
+
+## Deprecated Parameters
+
+These parameters are no longer actively supported:
+
+| Parameter | Description |
+|---|---|
+| `--metaphlan` | Use MetaPhlAn. Requires a `.pkl` and `.btl2` Bowtie2 index path. |
+| `--use_diamond` | Use DIAMOND on features pulled from NCBI post de novo assembly. |
+| `--get_features` | Pull CDS features from each assembly and compute per-feature coverage. |
+
+---
+
+## Nextflow Core Arguments
+
+These are Nextflow-native flags (single hyphen):
+
+| Flag | Description |
+|---|---|
+| `-profile` | Comma-separated list of execution profiles. |
+| `-resume` | Resume from cached results. |
+| `-r <branch/tag>` | Branch or version tag. |
+| `-latest` | Autopull the latest commit for the specified branch. |
+| `-bg` | Run in background, detached from terminal. |
+| `-c <config>` | Supply a custom Nextflow config file. |
+| `-work-dir <path>` | Override working directory (default: `./work`). |
