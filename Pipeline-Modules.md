@@ -8,8 +8,8 @@ This page describes each step in the TaxTriage workflow in execution order — w
 
 ## Step 0: Subsampling (Optional)
 
-**Tool:** Custom  
-**Parameter:** `--subsample <N>`
+**Tool:** Khmer Normalization or Seqtk
+**Parameter:** `--downsample` (Khmer) or `--subsample <N>` (Seqtk)
 
 Reduces each sample to N reads before any downstream processing. Useful for a fast "triage" analysis when input datasets are very large.
 
@@ -24,7 +24,7 @@ Reduces each sample to N reads before any downstream processing. Useful for a fa
 Generates quality score distributions, adapter content plots, and per-base quality reports. Fastp filters low-quality reads based on `--minq`.
 
 ### Oxford Nanopore
-**Tool:** pycoQC (requires `--sequencing_summary`), NanoPlot
+**Tool:** pycoQC (requires `--sequencing_summary`) for Illumina, NanoPlot for ONT
 
 Generates read length/quality plots from raw ONT output. NanoPlot is run on the raw reads. pycoQC uses the sequencing summary file for additional detail.
 
@@ -48,8 +48,8 @@ Removes adapter sequences from ONT reads.
 
 ## Step 3: Host Removal (Optional)
 
-**Tool:** Minimap2  
-**Parameters:** `--genome`, `--remove_reference_file`, `--min_mapq_host`
+**Tool:** Minimap2 or Kraken2 (with `--filter_kraken2`)
+**Parameters:** `--genome`, `--remove_reference_file`, `--min_mapq_host`, `--filter_kraken2 <k2_db>`
 
 Reads that align to the host reference (e.g., human genome) are removed. Unclassified (non-host) reads are retained for classification.
 
@@ -98,7 +98,7 @@ A FASTA index is built for Bowtie2 (Illumina) at this stage.
 ## Step 7: Alignment
 
 ### Illumina
-**Tool:** BWA-MEM2 (default), Bowtie2 (with `--use_bt2`)
+**Tool:** Minimap2 (default), Hisat2, Bowtie2 (with `--use_bt2`)
 
 ### ONT / PacBio
 **Tool:** Minimap2
@@ -121,7 +121,7 @@ Per-position depth and breadth of coverage statistics are generated for each ali
 ## Step 9: Reference Assembly (Optional)
 
 **Tool:** MEGAHIT (Illumina) or FLYE (ONT)  
-**Parameters:** `--reference_assembly`, `--use_denovo`, `--get_variants`
+**Parameters:** `--reference_assembly`, `--use_denovo`, `--get_variants`, `--use_megahit_longreads`
 
 Two optional assembly modes:
 
@@ -140,7 +140,7 @@ The final reporting stage combines all intermediate data:
 
 - **MultiQC** (`report/multiqc_report.html`) — raw alignment stats, FastQC, version info
 - **Organism Discovery Report PDF** (`report/<sample>.organisms.report.pdf` and `report/all.organisms.report.pdf`) — confidence-ranked organism table for each sample and combined across all samples
-- **Interactive Comparison Report** (`report/all.comparison.report.html`) — multi-sample comparison
+- **Interactive Multi-Run Comparison Report** (`report/all.comparison.report.html`) — multi-sample comparison
 - **Krona Plot** (`report/combined_krona_kreports.html`) — interactive radial abundance visualization
 - **Microbial Sheet** (`report/<sample|all>.report.txt`) — tabular output of all TASS metrics
 
@@ -161,6 +161,13 @@ After alignment, each organism receives a TASS score (0–1). Higher scores indi
 See [TASS Scoring](TASS-Scoring) for the full mathematical methodology.
 
 ---
+
+## VF/AMR Annotation (Optional)
+
+**Tool:** Denovo Assembly, DIAMOND
+**Parameters:** `--annotate`, `--annotate_proteins <fasta>`, `--annotate_meta <annotate_meta>`, `--pident` 
+
+Assembled contigs can be annotated for virulence factors, transporter, and antimicrobial resistance genes using DIAMOND. The `--annotate_proteins` parameter accepts a FASTA of protein sequences to search against, and `--annotate_meta` accepts a tabular metadata file with annotations to add to the report.
 
 ## MicroBERT Module (Optional)
 
@@ -200,7 +207,7 @@ nextflow run main.nf -profile test,docker -resume \
   --microbert_maxlen 300
 ```
 
-> Note: Use `--compress_species` because MicroBERT models are trained only down to the species level.
+Note: Use `--compress_species` because MicroBERT models are trained only down to the species level.
 
 See the MicroBERT paper at [10.1101/2025.08.21.671544](https://doi.org/10.1101/2025.08.21.671544) for details.
 
@@ -228,4 +235,4 @@ When a step fails, you can inspect and rerun the exact command:
    bash .command.sh
    ```
 
-> Script paths for custom Python/bash tools are typically at `../../../bin/<script>.py`.
+Script paths for custom Python/bash tools are typically at `../../../bin/<script>.py`.

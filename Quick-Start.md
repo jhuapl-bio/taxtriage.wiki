@@ -17,8 +17,6 @@ Make sure you have installed:
 
 This command pulls test data from GitHub and runs the full pipeline. It takes approximately **10–15 minutes**.
 
-![Quick start example output](images/quick.png)
-
 
 ```bash
 nextflow run https://github.com/jhuapl-bio/taxtriage \
@@ -27,7 +25,7 @@ nextflow run https://github.com/jhuapl-bio/taxtriage \
   -resume
 ```
 
-> Replace `docker` with `singularity` if running on an HPC:
+Replace `docker` with `singularity` if running on an HPC:
 > ```bash
 > -profile test,singularity
 > ```
@@ -86,13 +84,14 @@ nextflow run ./main.nf -profile test,docker -resume
 
 ## Offline / Air-Gapped Mode
 
-If no internet is available, provide local copies of the three required files:
+If no internet is available, provide local copies of the 4 required files/folders:
 
-| File | Parameter |
-|---|---|
-| Kraken2 database directory | `--db ./k2_viral` |
-| Reference FASTA | `--reference_fasta ./refer.fasta` |
-| NCBI assembly summary | `--assembly ./assembly_summary_refseq.txt` |
+| File | Parameter | Source |
+|---|---| --- |
+| Kraken2 database directory | `--db ./k2_viral` | [K2 Indices](https://benlangmead.github.io/aws-indexes/k2) |
+| Reference FASTA | `--reference_fasta ./refer.fasta` | |
+| NCBI assembly summary | `--assembly ./assembly_summary_refseq.txt` | [NCBI Assembly Summary](https://ftp.ncbi.nlm.nih.gov/genomes/refseq/assembly_summary_refseq.txt) |
+| Taxdump | `--taxdump ./taxdump` | [NCBI Taxdump](https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz) |
 
 Example command:
 

@@ -113,6 +113,7 @@ Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://ben
 | `--mmap2_fraction_filter <float>` | Minimap2 fraction filter for repetitive minimizers. Default: `0.0009`. |
 | `--skip_realignment` | Skip the realignment step. No alignment metrics report will be generated. |
 | `--use_bt2` | Use Bowtie2 instead of minimap2 for Illumina reads. |
+| `--use_hisat2` | Use Hisat2 instead of minimap2 for Illumina reads. |
 | `--no_split_prefix` | Disable minimap2 `split-prefix` mode. Reduces RAM savings but may improve speed. |
 | `--loose` | Less sensitive false-positive removal — compares signatures across aligned queries only rather than whole genomes. Useful for samples with many variants. Slower and more I/O intensive. |
 
