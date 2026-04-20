@@ -68,7 +68,7 @@ Dave O'Connor's Laboratory at the University of Wisconsin-Madison developed a cu
 
 If you use TaxTriage, please cite:
 
-> Merritt, Brian et al. *TaxTriage: An Open-Source Metagenomic Sequencing Data Analysis Pipeline Enabling Putative Pathogen Detection.* bioRxiv 2025. doi: [10.1101/2025.07.16.664785](https://doi.org/10.1101/2025.07.16.664785)
+> Merritt, Brian et al. *TaxTriage: an open-source metagenomic sequencing data analysis pipeline enabling putative pathogen detection.* bioRxiv 2025. doi: [10.1093/bioinformatics/btag119/8571885](https://academic.oup.com/bioinformatics/advance-article/doi/10.1093/bioinformatics/btag119/8571885)
 
 See the [Citations](Citations) page for the full list of tools to cite.
 
