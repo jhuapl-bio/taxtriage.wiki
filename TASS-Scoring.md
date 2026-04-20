@@ -1040,3 +1040,9 @@ Common math symbols you'll see in the doc:
 - **min(a, b)** — whichever value is smaller.
 
 ---
+
+## Further Reading
+
+- [Original TaxTriage paper](https://doi.org/10.1093/bioinformatics/btag119)
+- [TASS scoring source code](https://github.com/jhuapl-bio/taxtriage/tree/main/bin)
+- [Gini coefficient in biology (Cell Systems)](https://www.cell.com/cell-systems/pdf/S2405-4712(18)30003-6.pdf)
