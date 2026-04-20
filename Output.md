@@ -24,13 +24,14 @@ These are the outputs you should review first after a successful run:
 ```
 <OUTDIR>/
 ├── report/
-│   ├── all.organisms.report.pdf          # Combined Organism Discovery Report
-│   ├── <sample>.organisms.report.pdf     # Per-sample ODR
-│   ├── all.comparison.report.html        # Multi-sample comparison
+│   ├── all.odr.pdf          # Combined Organism Discovery Report
+│   ├── <sample>.odr.pdf     # Per-sample ODR
+│   ├── all.odr.html        # Multi-sample comparison
 │   ├── multiqc_report.html               # MultiQC report
 │   ├── combined_krona_kreports.html      # Krona plot
-│   ├── all.report.txt                    # Combined microbial sheet
-│   └── <sample>.report.txt              # Per-sample microbial sheet
+│   ├── all.odr.txt                    # Combined microbial sheet
+│   ├── all.odr.xlsx                    # Combined microbial xlsx sheets
+│   └── <sample>.odr.txt              # Per-sample microbial sheet
 │
 ├── alignments/
 │   ├── <sample>.bam                      # Post-alignment BAM file
