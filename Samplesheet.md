@@ -26,13 +26,128 @@ shortreads,ILLUMINA,examples/data/iss_reads_R1.fastq.gz,examples/data/iss_reads_
 |---|---|---|
 | `sample` | **MANDATORY** | Unique sample name. If the same name appears on multiple rows, those reads are concatenated before processing. Spaces are converted to `_`. |
 | `platform` | **MANDATORY** | Sequencing platform: `ILLUMINA`, `OXFORD`, or `PACBIO`. Defaults to `ILLUMINA` if blank. Other platforms may work as a proxy but are not officially supported. |
-| `fastq_1` | **MANDATORY** | Path to the primary FASTQ file (or directory if `--demux` is set). Must be gzipped (`.fastq.gz` or `.fq.gz`). |
-| `fastq_2` | OPTIONAL | Path to the second FASTQ file for paired-end Illumina reads. Must be gzipped. |
+| `fastq_1` | **MANDATORY** | Path to the primary input file. Accepts gzipped or uncompressed FASTQ (`.fastq.gz`, `.fq.gz`, `.fastq`, `.fq`) **or** FASTA (`.fa`, `.fasta`, `.fna`, `.fa.gz`, `.fasta.gz`, `.fna.gz`). May also be a directory of FASTQ files (ONT demux mode). See [FASTA Input](#fasta-input) and [Multi-File Input](#multi-file-input) for extended options. |
+| `fastq_2` | OPTIONAL | Path to the second FASTQ file for paired-end Illumina reads. Must be gzipped. Ignored when `fastq_1` is FASTA or contains multiple files. |
 | `sequencing_summary` | OPTIONAL | Path to a Nanopore sequencing summary file — enables pycoQC plots. |
 | `trim` | OPTIONAL | `TRUE` or `FALSE` — whether to run adapter trimming on this sample. |
 | `type` | OPTIONAL (Recommended) | Sample body site (e.g., `blood`, `stool`). Used for HMP-based filtering and pathogen annotation. See [Sample Types](#sample-types) below. |
+| `minimap2_preset` | OPTIONAL | Override the minimap2 alignment preset for this sample. See [minimap2 Presets](#minimap2-presets) below. |
 | `positive` | OPTIONAL | Name of the positive control sample (matching `sample` column) to compare against. |
 | `negative` | OPTIONAL | Name of the negative control sample to compare against. |
+
+---
+
+## FASTA Input
+
+In addition to FASTQ files, `fastq_1` accepts FASTA-format sequence files. This is useful when you already have assembled or consensus sequences and want to skip read-level quality control.
+
+**Supported FASTA extensions:** `.fa`, `.fasta`, `.fna`, `.fa.gz`, `.fasta.gz`, `.fna.gz`
+
+### What changes for FASTA samples
+
+FASTA inputs **skip** these steps automatically (no flag needed):
+
+- Adapter trimming (TrimGalore / Porechop)
+- Read compression (pigz)
+- Read counting
+- FASTP quality filtering
+- FastQC / NanoPlot quality plots
+
+FASTA inputs **still run** through:
+
+- Host removal (minimap2 handles FASTA queries natively)
+- Kraken2 classification (if not disabled)
+- Reference alignment (minimap2 / Bowtie2 / HISAT2)
+- All downstream scoring and reporting
+
+> ℹ️ If host removal is configured (`--remove_reference_file` or `--genome`), unaligned FASTA sequences are converted to FASTQ internally by `samtools fastq` before continuing downstream. Quality scores in the converted file are placeholder values and are intentionally excluded from FastQC / NanoPlot.
+
+### Example
+
+```
+sample,platform,fastq_1,type,minimap2_preset
+ont_assembly,OXFORD,results/assembly.fa,respiratory,map-ont
+hifi_consensus,PACBIO,results/hifi_consensus.fasta,blood,map-hifi
+illumina_contigs,ILLUMINA,results/spades_contigs.fa,gut,asm5
+rna_iso,OXFORD,results/iso_seq.fa,lung,splice:hq
+```
+
+---
+
+## Multi-File Input
+
+Multiple input files for a single sample can be listed in `fastq_1` as a **semicolon-separated** (`;`) list. This is commonly used when a sample spans multiple sequencing runs, flow cells, or batches, or when passing multiple query FASTA files to minimap2 (e.g. RNA-seq splice presets).
+
+### Rules
+
+- All files in the list must be the **same type** — all FASTA or all FASTQ. Mixing raises a validation error.
+- Multi-file inputs are always treated as **single-end** (`fastq_2` is ignored if present).
+- Each path is validated individually at startup.
+
+### FASTA example (multiple assemblies as one sample)
+
+```
+sample,platform,fastq_1,minimap2_preset
+iso_rna,OXFORD,run1.fa;run2.fa;run3.fa,splice
+ont_multi,OXFORD,flowcell1.fa;flowcell2.fa;flowcell3.fa,map-ont
+assembly_comparison,ILLUMINA,asm_chr1.fa;asm_chr2.fa,asm5
+```
+
+### FASTQ example (multiple runs merged into one sample)
+
+```
+sample,platform,fastq_1
+hifi_combined,PACBIO,pass1.fastq.gz;pass2.fastq.gz;pass3.fastq.gz
+ont_combined,OXFORD,run_a.fastq.gz;run_b.fastq.gz
+```
+
+> ℹ️ For multi-file FASTQ, adapter trimming (TrimGalore / FASTP) expects 1–2 files and may not behave as intended. Set `trim=FALSE` for multi-file FASTQ samples if trimming is not needed.
+
+---
+
+## minimap2 Presets
+
+The optional `minimap2_preset` column sets the minimap2 alignment preset **per sample**, overriding the platform-derived default. This applies to both host removal and the main alignment step.
+
+When this column is absent or blank, the preset is selected automatically from `platform`:
+
+| Platform | Default preset |
+|---|---|
+| `ILLUMINA` | `sr` |
+| `PACBIO` | `map-hifi` |
+| `OXFORD` (and all others) | `map-ont` |
+
+### Available presets
+
+| Preset | Best for |
+|---|---|
+| `map-ont` | Oxford Nanopore genomic reads |
+| `map-pb` | PacBio CLR genomic reads |
+| `map-hifi` | PacBio HiFi / CCS reads (v2.19+) |
+| `lr:hq` | Nanopore Q20+ high-quality reads (v2.27+) |
+| `sr` | Short-read paired-end genomic reads |
+| `splice` | Spliced long reads (strand unknown) |
+| `splice -uf -k14` | Noisy Nanopore direct RNA-seq (pass as `task.ext.args`) |
+| `splice:hq` | PacBio Kinnex / Iso-seq (RNA-seq) |
+| `splice:sr` | Short-read RNA-seq (v2.29+) |
+| `asm5` | Intra-species assembly-to-assembly alignment |
+| `asm10` | Cross-species assembly alignment |
+| `asm20` | Divergent assembly alignment |
+| `ava-pb` | PacBio read overlap |
+| `ava-ont` | Nanopore read overlap |
+
+> ℹ️ Presets that require additional flags beyond the preset name (e.g. `splice -uf -k14`) should pass the extra flags via `task.ext.args` in your Nextflow config rather than in the `minimap2_preset` column.
+
+### Example
+
+```
+sample,platform,fastq_1,type,minimap2_preset
+direct_rna,OXFORD,direct_rna.fa,lung,splice
+iso_seq,PACBIO,iso_seq.fq.gz,lung,splice:hq
+rna_short,ILLUMINA,r1.fq.gz;r2.fq.gz,gut,splice:sr
+ont_q20,OXFORD,q20_reads.fq.gz,blood,lr:hq
+asm_vs_ref,ILLUMINA,assembly.fa,sterile,asm5
+```
 
 ---
 
@@ -131,7 +246,7 @@ The pipeline will create a temporary samplesheet internally.
 
 | Parameter | Required | Description |
 |---|---|---|
-| `--fastq_1` | Yes | Path to primary FASTQ file |
+| `--fastq_1` | Yes | Path to primary input file (FASTQ or FASTA) |
 | `--fastq_2` | No | Path to second FASTQ (paired-end) |
 | `--sample` | No | Sample name (defaults to FASTQ basename) |
 | `--type` | No | Sample type (e.g., `blood`) |
