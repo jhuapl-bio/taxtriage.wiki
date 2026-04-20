@@ -6,6 +6,8 @@ See [notations](#notations) for info on the mathematical symbols used in the for
 
 The TASS (Threat Agnostic Sentinel Surveillance) pipeline takes raw sequencing alignment data and produces a confidence score between 0 and 1 for each detected organism. A higher score means we're more confident the organism is genuinely present in the sample.
 
+![TASS Confidence Metric Overview](images/confidence_metric.png)
+
 The pipeline scripts that contribute to the TASS scoring mentioned below are available [here](https://github.com/jhuapl-bio/taxtriage/tree/main/bin):
 
 1. **Input parsing & per-reference stats** — Pull alignment metrics from BAM, depth/bedgraph, and FASTA files (`match_paths.py`)
@@ -283,6 +285,10 @@ After the shared-window search, `compute_shared_window_stats()` aggregates the p
 
 All component scores are computed in `compute_scores_per()` and combined in `compute_tass_score()`.
 
+**Top hits decision tree (feeds into which organisms reach the scoring stage):**
+
+![TASS Decision Tree](images/TASSDiagram.png)
+
 ---
 
 ## 5. Component 1: Breadth Log Score (Genome Coverage)
@@ -343,6 +349,10 @@ breadth_log_score = 1.0 × 0.81 = 0.81
 | Standard      | 0.01     | 12,000    | 1% coverage = moderate confidence                  |
 | Sterile/Blood | 0.0005   | 50,000    | Even 0.05% coverage is meaningful in sterile sites |
 
+**MAPQ score sigmoid curve:**
+
+![MAPQ Score](images/svgs/mapq_score.svg)
+
 ---
 
 ## 6. Component 2: Gini Coefficient (Coverage Uniformity)
@@ -354,6 +364,14 @@ Inspiration for Gini is derived from a paper that used gini to determine gene ex
 The Gini score measures how evenly reads are spread across the genome. If an organism is truly present, reads should appear across many different genomic positions — not just cluster in one conserved region.
 
 The pipeline inverts the classical Gini coefficient so that **uniform coverage → high score** and **clumped coverage → low score**.
+
+![Gini Coefficient Illustration](images/Gini_coeff.png)
+
+**Coverage distribution examples:**
+
+| Low Confidence (clumped) | Medium | High Confidence (uniform) |
+|:---:|:---:|:---:|
+| ![cv_0](images/svgs/cv_0.svg) | ![cv_0.5](images/svgs/cv_0.5.svg) | ![cv_1](images/svgs/cv_1.svg) |
 
 ### 6.2 Step-by-Step Computation
 
@@ -812,6 +830,14 @@ Where $p$ = `score_power`. Some examples:
 ```math
 \boxed{\text{TASS}_{\text{final}} = \text{clamp}(\text{TASS}_3,\; 0,\; 1)}
 ```
+
+**Full score formula diagram:**
+
+![Full Score Formula](images/svgs/full_score.svg)
+
+**Disparity score example:**
+
+![Disparity Score](images/svgs/disparity.svg)
 
 ---
 

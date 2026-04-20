@@ -17,6 +17,9 @@ Make sure you have installed:
 
 This command pulls test data from GitHub and runs the full pipeline. It takes approximately **10–15 minutes**.
 
+![Quick start example output](images/quick.png)
+
+
 ```bash
 nextflow run https://github.com/jhuapl-bio/taxtriage \
   -r main -latest \
