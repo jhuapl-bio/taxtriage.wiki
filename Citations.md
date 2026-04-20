@@ -8,18 +8,19 @@ If you use TaxTriage in your research, please cite the following:
 
 > Merritt, Brian and Ratcliff, Jeremy D and Ta, Stanley and Osis, Gunars and Mauldin, Matthew R. and Thielen, Peter M.  
 > **TaxTriage: An Open-Source Metagenomic Sequencing Data Analysis Pipeline Enabling Putative Pathogen Detection.**  
-> *bioRxiv* 2025. doi: [10.1101/2025.07.16.664785](https://doi.org/10.1101/2025.07.16.664785)
+> *Bioinformatics* 2026. doi: [10.1093/bioinformatics/btag119](https://academic.oup.com/bioinformatics/article/42/4/btag119/8571885)
 
 **BibTeX:**
 
 ```bibtex
-@article{Merritt2025.07.16.664785,
-  title   = {TaxTriage: An Open-Source Metagenomic Sequencing Data Analysis Pipeline Enabling Putative Pathogen Detection},
-  author  = {Merritt, Brian and Ratcliff, Jeremy D and Ta, Stanley and Osis, Gunars and Mauldin, Matthew R. and Thielen, Peter M},
-  journal = {bioRxiv},
-  year    = {2025},
-  doi     = {10.1101/2025.07.16.664785},
-  url     = {https://doi.org/10.1101/2025.07.16.664785}
+@article{Merritt2026taxtriage,
+  title={TaxTriage: an open-source metagenomic sequencing data analysis pipeline enabling putative pathogen detection},
+  author={Merritt, Brian and Ratcliff, Jeremy D and Ta, Stanley and Osis, Gunars and Mauldin, Matthew R and Thielen, Peter M},
+  journal={Bioinformatics},
+  year={2026},
+  doi={10.1093/bioinformatics/btag119}
+}
+  publisher={Cold Spring Harbor Laboratory}
 }
 ```
 
