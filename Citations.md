@@ -20,20 +20,10 @@ If you use TaxTriage in your research, please cite the following:
   year={2026},
   doi={10.1093/bioinformatics/btag119}
 }
-  publisher={Cold Spring Harbor Laboratory}
-}
 ```
 
 **Zenodo:**  
 [![Zenodo](https://img.shields.io/badge/doi-10.5281/zenodo.17081353-red)](https://doi.org/10.5281/zenodo.17081353)
-
----
-
-## nf-core Framework
-
-> Ewels PA, Peltzer A, Fillinger S, Patel H, Alneberg J, Wilm A, Garcia MU, Di Tommaso P, Nahnsen S.  
-> **The nf-core framework for community-curated bioinformatics pipelines.**  
-> *Nat Biotechnol.* 2020 Mar;38(3):276–278. doi: [10.1038/s41587-020-0439-x](https://dx.doi.org/10.1038/s41587-020-0439-x). PMID: 32055031.
 
 ---
 
