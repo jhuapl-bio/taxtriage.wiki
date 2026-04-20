@@ -217,6 +217,6 @@ An organism **not found** in the HMP dataset for a given body site is treated as
 
 ## Further Reading
 
-- [Original TaxTriage paper](https://doi.org/10.1101/2025.07.16.664785)
+- [Original TaxTriage paper](https://doi.org/10.1093/bioinformatics/btag119)
 - [TASS scoring source code](https://github.com/jhuapl-bio/taxtriage/tree/main/bin)
 - [Gini coefficient in biology (Cell Systems)](https://www.cell.com/cell-systems/pdf/S2405-4712(18)30003-6.pdf)
