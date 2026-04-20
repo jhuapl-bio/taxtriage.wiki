@@ -80,6 +80,15 @@ Standard FastQC outputs for Illumina samples:
 
 > Note: FastQC in the MultiQC report shows **untrimmed** reads and may contain adapter sequences.
 
+**Sequence count distribution:**
+![FastQC sequence counts](images/mqc_fastqc_counts.png)
+
+**Mean quality scores:**
+![FastQC mean quality](images/mqc_fastqc_quality.png)
+
+**Adapter content:**
+![FastQC adapter content](images/mqc_fastqc_adapter.png)
+
 ### MultiQC (`report/multiqc_report.html`)
 
 Aggregated report across all samples, including:
@@ -90,7 +99,11 @@ Aggregated report across all samples, including:
 
 ### Organism Discovery Report PDF
 
-The main deliverable. Each table row is one detected organism with the following key columns:
+The main deliverable. Example report:
+
+<img src="images/pathogens.report.example.png" width="60%">
+
+ Each table row is one detected organism with the following key columns:
 
 | Column | Description |
 |---|---|

@@ -2,7 +2,7 @@
 
 This page describes each step in the TaxTriage workflow in execution order — what it does, which tool is used, and what it produces.
 
-![TaxTriage Schematic](https://raw.githubusercontent.com/jhuapl-bio/taxtriage/main/assets/taxtriage_schematics.png)
+![TaxTriage Pipeline Schematic](images/taxtriage_schematics.png)
 
 ---
 
@@ -74,7 +74,7 @@ Each read is classified against the Kraken2 (or Centrifuge) database. Results ar
 
 Not all classified organisms are aligned — only "top hits" proceed to alignment. The selection follows this decision tree:
 
-![Top Hits Decision Tree](https://raw.githubusercontent.com/jhuapl-bio/taxtriage/main/assets/TASSDiagram.png)
+![Top Hits Decision Tree](images/TASSDiagram.png)
 
 Top hits include:
 - Any organism annotated in the [pathogen sheet](https://github.com/jhuapl-bio/taxtriage/blob/main/assets/pathogen_sheet.csv) (regardless of abundance)
