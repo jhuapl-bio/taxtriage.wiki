@@ -33,6 +33,11 @@ Complete reference for all TaxTriage parameters, organized by category. Paramete
 | `--max_cpus <N>` | Maximum number of CPU cores. |
 | `--low_memory` | Load the Kraken2 database from disk via I/O rather than into RAM (much slower but lower memory). |
 
+> **Air-gapped / no-internet runs:** The pipeline pins `nf-tower@1.17.3` in `nextflow.config` so Nextflow uses the locally cached plugin without fetching remote metadata. If you hit a `Conversion = '4'` error on a machine that has never run the pipeline before, the plugin cache is empty — run once with internet access to populate it, or use `NXF_OFFLINE=false` temporarily. You can also pass Nextflow's native `-offline` flag (single hyphen) to fully suppress all network calls once plugins are cached:
+> ```bash
+> nextflow run . -offline [other params]
+> ```
+
 ---
 
 ## Preprocessing and Read Filtering
@@ -91,6 +96,7 @@ Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://ben
 | `--recursive_reference` | Search `--reference_fasta` directory recursively. |
 | `--get_variants` | Run mpileup for variant calling. Auto-enabled with `--reference_assembly`. |
 | `--assembly <path_or_url>` | Local or remote NCBI RefSeq assembly summary file. Use when NCBI is unreachable or for air-gapped runs. |
+| `--custom_accession_map <path>` | TSV file with `accession` and `taxid` columns for manually mapping non-standard accessions not found in any assembly summary or NCBI database. Applied after the assembly summary lookup and before the NCBI E-utilities backup. |
 | `--use_denovo` | Enable de novo assembly (MEGAHIT for Illumina, FLYE for ONT). Disabled by default. |
 | `--use_megahit_longreads` | Use MEGAHIT instead of FLYE for ONT de novo assembly. |
 | `--reference_assembly` | Enable reference-based assembly with variant calling. Disabled by default. |
@@ -111,6 +117,19 @@ Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://ben
 | `--min_mapq_host <N>` | Minimum MAPQ for host read removal. Only active with `--remove_reference_file`. |
 | `--mmap2_window <N>` | Minimap2 window size. Default: `10`. |
 | `--mmap2_fraction_filter <float>` | Minimap2 fraction filter for repetitive minimizers. Default: `0.0009`. |
+| `--mmap2_I <size>` | Minimap2 `-I` index batch size (e.g. `4G`). Overrides the automatic per-attempt default. Controls how much of the reference is loaded into RAM at once — smaller = less RAM, more passes. |
+| `--mmap2_K <size>` | Minimap2 `-K` query/minibatch size (e.g. `100M`). Overrides the automatic per-attempt default. Smaller = less RAM. |
+
+> **Automatic RAM back-off.** When `--mmap2_I` / `--mmap2_K` are not set, minimap2 scales both down on each retry so out-of-memory failures (e.g. exit code `143`) succeed on a later attempt without manual tuning:
+>
+> | Attempt | `-I` (index) | `-K` (query) | Memory request |
+> |---|---|---|---|
+> | 1 | 8G | 500M | 24 GB |
+> | 2 | 4G | 200M | 40 GB |
+> | 3 | 2G | 100M | 56 GB |
+> | 4 | 1G | 50M | 72 GB |
+>
+> `MINIMAP2_ALIGN` / `FILTER_MINIMAP2` retry up to 3 times (4 attempts total). User-supplied `--mmap2_I` / `--mmap2_K` always take priority over these defaults.
 | `--skip_realignment` | Skip the realignment step. No alignment metrics report will be generated. |
 | `--use_bt2` | Use Bowtie2 instead of minimap2 for Illumina reads. |
 | `--use_hisat2` | Use Hisat2 instead of minimap2 for Illumina reads. |

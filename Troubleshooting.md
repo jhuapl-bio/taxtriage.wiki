@@ -98,11 +98,11 @@ If any are missing or the directory is empty, re-download the database.
 **Empty reference FASTA:**
 
 ```
-download/<sample>.output.references.fasta  (empty or missing)
+download/<sample>.dwnld.references.fasta  (empty or missing)
 ```
 
 - If using Kraken2 (default), check internet connectivity — NCBI FASTA downloads use `curl`
-- Check `tops/<sample>.top_report.tsv` — it must have at least one line of data
+- Check `top/<sample>.top_report.tsv` — it must have at least one line of data
 - If the file exists but is empty: you may be behind a firewall; use `--reference_fasta` with a local FASTA instead
 
 **Minimap2: `no SQ lines in header` / `Parse error`:**
@@ -117,16 +117,19 @@ This usually means the reference FASTA was loaded incorrectly. The pipeline auto
 - Reduce the number of top hits with `--top_hits_count` or `--top_per_taxa`
 - Try `--no_split_prefix` to disable split-prefix mode
 
-**Out of memory during alignment:**
+**Out of memory during alignment (e.g. exit code `143`):**
 
-Minimap2 loads the reference FASTA entirely into RAM. If the combined reference is very large:
+Minimap2 loads the reference index into RAM. The pipeline now backs off automatically: on each retry it shrinks the `-I` index batch (8G → 4G → 2G → 1G) and `-K` query batch (500M → 200M → 100M → 50M) while stepping the memory request up (24 → 40 → 56 → 72 GB), retrying up to 3 times. Most OOM kills resolve on a later attempt with no action needed.
+
+If it still fails:
+- Set `--mmap2_I` / `--mmap2_K` to smaller values to force low-RAM mode from attempt 1 (e.g. `--mmap2_I 1G --mmap2_K 50M`)
 - Reduce `--top_hits_count` or `--top_per_taxa` to limit the number of references
 - Increase Docker/Singularity memory limits
 - Split the run into smaller batches of samples
 
 ### SAMTOOLS_HIST_COVERAGE
 
-Make sure a `.bam` file exists in the `alignments/` directory for each sample. An empty or missing BAM indicates alignment failed upstream.
+Make sure a `.bam` file exists in the `alignment/` directory for each sample. An empty or missing BAM indicates alignment failed upstream.
 
 ### SpAdes / FLYE (De Novo Assembly)
 

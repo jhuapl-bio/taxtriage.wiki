@@ -984,6 +984,26 @@ Scores are computed at multiple taxonomic levels:
 
 At each level, metrics are either summed (`numreads`, `covered_bases`), averaged (MAPQ), or re-computed from scratch (`gini`, `breadth` from merged regions). The toplevelkey can also be adjusted with the `--rank` parameter in TaxTriage.
 
+### 11.1 LCA-aware read removal (species/genus)
+
+`match_paths.py` resolves alignment conflicts (Section 3.6) at the **strain** level: a read that maps about equally well to two references is assigned to one and removed from the other. For organisms with several near-identical strains in the database — the canonical case is three closely related *Salmonella* strains in a dilution series — this is too aggressive at higher ranks: reads that are ambiguous *between strains of the same species* are not actually ambiguous *about the species*. Strain-level removal therefore cannibalises each strain's coverage and read count, and every strain can fall below the cutoff even though the species is clearly present.
+
+To fix this, `match_paths.py` now builds **accession → species (`subkey`)** and **accession → genus (`toplevelkey`)** rollup maps from the taxdump *before* conflict removal runs, and passes them into `determine_conflicts`. Reads that are ambiguous only among members of the same species (or genus) are **kept** at that level (LCA-aware removal). For each accession the conflict step emits, alongside the strain-level numbers, covered bases and surviving read counts under species-LCA and genus-LCA removal (`Covered BP Subkey/Toplevelkey`, `Pass Filtered Reads Subkey/Toplevelkey`). These per-taxid removal numbers are written to `alignment/<sample>_removal_stats_by_taxid.xlsx`.
+
+### 11.2 Species/genus roll-up score overrides
+
+When the strain rows are aggregated to species and genus, the strain-removal coverage would still understate the group. The aggregation therefore applies three overrides built from the LCA-aware columns:
+
+- **Union breadth.** Species/genus breadth is measured as the union of member coverage — Σ covered-bp ÷ Σ reference length under same-rank-LCA removal — so it reflects cross-*species* separability rather than intra-strain competition. This overrides the strain-derived `Breadth New` / `Δ⁻¹ Breadth` feeding the minhash score.
+- **Representative (best-strain) coverage.** Because near-identical conspecific strains are essentially the same genome, the group's coverage is taken as the **maximum** per-member breadth fraction (and the max against each strain's actual post-removal coverage), not the length-weighted pool. This prevents one divergent or poorly covered member reference from diluting an otherwise ~100 % species call. It also guards against conserved cross-species regions (rRNA, housekeeping genes) being stripped by species-LCA removal and making the representative fraction look artificially low.
+- **Pre-MAPQ read count.** Strain-level `numreads` only counts reads with MAPQ ≥ `--minmapq` (default 7). For near-identical strains most reads have MAPQ 0 — ambiguous about *which strain*, but not about the species — so species/genus RPM/abundance instead use the pre-MAPQ count (reads surviving species-LCA removal regardless of MAPQ), summed per group without double counting.
+
+The combined effect is "MAPQ relief": e.g. in the *Salmonella* test, species-level effective minhash factor rises from 0.134 to 0.682, so a real species/genus call survives even when no single strain does. In the [interactive report](Interactive-Report#roll-up-rescue-markers) these are surfaced as the orange (species) / purple (genus) roll-up rescue markers.
+
+A related fix injects each reference's mean conflict MAPQ into the shared-windows cluster-dominance record so the dominant-organism gate floor in `optimize_weights.py` activates on that path too (previously a missing value silently forced the floor to 0).
+
+> **Disabling removal for comparison.** `--no_read_removal` (a clearer alias of `--skip_read_removal_scoring`) computes conflict regions and writes the stats to disk but applies **no** read removal to the scoring inputs — coverage, Gini, numreads and TASS all derive from the complete original alignment set. Useful for an on/off TASS comparison when post-removal coverage is very low.
+
 ---
 
 ## 12. Weight Optimization (`ground_truth.py`)

@@ -10,12 +10,13 @@ These are the outputs you should review first after a successful run:
 
 | File | Location | Description |
 |---|---|---|
-| Combined ODR PDF | `report/all.organisms.report.pdf` | All-sample Organism Discovery Report with confidence-ranked pathogen table |
-| Per-sample ODR PDF | `report/<sample>.organisms.report.pdf` | Single-sample ODR |
-| Interactive Comparison | `report/all.comparison.report.html` | Multi-sample comparison view |
+| Combined ODR PDF | `report/all.odr.pdf` | All-sample Organism Discovery Report with confidence-ranked pathogen table |
+| Per-sample ODR PDF | `report/<sample>.odr.pdf` | Single-sample ODR |
+| Interactive Comparison | `report/all.odr.html` | Multi-sample interactive comparison report. See [Interactive Report](Interactive-Report). |
 | MultiQC Report | `report/multiqc_report.html` | QC stats and alignment metrics across all samples |
 | Krona Plot | `report/combined_krona_kreports.html` | Interactive radial abundance visualization from Kraken2 |
-| Microbial Sheet | `report/<sample\|all>.report.txt` | Full tabular data backing the ODR PDF |
+| Microbial Sheet | `report/<sample\|all>.odr.txt` | Full tabular data backing the ODR PDF |
+| Annotated Workbook | `report/<sample\|all>.odr.xlsx` | Excel workbook of the ODR data, including VF/AMR annotation and a Metadata sheet |
 
 ---
 
@@ -24,22 +25,24 @@ These are the outputs you should review first after a successful run:
 ```
 <OUTDIR>/
 ├── report/
-│   ├── all.odr.pdf          # Combined Organism Discovery Report
-│   ├── <sample>.odr.pdf     # Per-sample ODR
-│   ├── all.odr.html        # Multi-sample comparison
+│   ├── all.odr.pdf                       # Combined Organism Discovery Report
+│   ├── <sample>.odr.pdf                  # Per-sample ODR
+│   ├── all.odr.html                      # Multi-sample interactive comparison report
+│   ├── all.odr.txt                       # Combined microbial sheet
+│   ├── all.odr.xlsx                      # Combined annotated workbook (incl. VF/AMR + Metadata)
+│   ├── <sample>.odr.txt                  # Per-sample microbial sheet
+│   ├── <sample>.odr.xlsx                 # Per-sample annotated workbook
 │   ├── multiqc_report.html               # MultiQC report
-│   ├── combined_krona_kreports.html      # Krona plot
-│   ├── all.odr.txt                    # Combined microbial sheet
-│   ├── all.odr.xlsx                    # Combined microbial xlsx sheets
-│   └── <sample>.odr.txt              # Per-sample microbial sheet
+│   └── combined_krona_kreports.html      # Krona plot
 │
-├── alignments/
-│   ├── <sample>.bam                      # Post-alignment BAM file
-│   └── <sample>.histo.txt               # Coverage histogram (v1.3.0+)
+├── alignment/
+│   ├── <sample>.<sample>.dwnld.references.bam      # Post-alignment BAM (+ .csi index)
+│   ├── <sample>.histo.txt                          # Coverage histogram
+│   ├── <sample>.paths.json                         # Per-sample data backing the interactive report
+│   └── <sample>_removal_stats_by_taxid.xlsx        # Conflict / LCA read-removal stats per taxid
 │
 ├── samtools/
-│   ├── <sample>.txt                      # Per-reference coverage
-│   └── <sample>.tsv                      # Per-position depth (col 3 = depth at pos col 2)
+│   └── <sample>.txt                      # Per-reference coverage
 │
 ├── bcftools/                             # (--reference_assembly only)
 │   ├── <sample>.<taxid>.vcf.gz          # Variant calls
@@ -54,11 +57,13 @@ These are the outputs you should review first after a successful run:
 ├── mergedkrakenreport/
 │   └── krakenreport.merged_mqc.tsv      # Top hits per sample from Kraken2
 │
-├── tops/
-│   └── <sample>.top_report.tsv          # Per-sample top hits table
+├── top/
+│   ├── <sample>.top_report.tsv          # Per-sample top hits table
+│   ├── <sample>.toptaxids.txt           # Top taxids selected for alignment
+│   └── <sample>.topnames.txt            # Top organism names
 │
 ├── download/
-│   └── <sample>.output.references.fasta # Downloaded reference sequences
+│   └── <sample>.dwnld.references.fasta  # Downloaded reference sequences
 │
 └── pipeline_info/
     ├── execution_report.html
@@ -132,17 +137,33 @@ The main deliverable. Example report:
 
 See [TASS Scoring](TASS-Scoring) for full definitions of each metric.
 
-### Microbial Sheet (`report/<sample>.report.txt`)
+### Interactive Comparison Report (`report/all.odr.html`)
 
-Tabular plain-text version of the ODR data. Contains all organisms including commensals and potentials regardless of `--show_commensals` / `--show_potentials` flags. The `.paths.txt` sibling file lists organisms hidden from the PDF.
+A self-contained, browser-based report that compares every sample in the run side by side, with a TASS heatmap, summary table, coverage/sunburst/explore views, a per-sample-type TASS cutoff slider, species/genus roll-up views, and a built-in Export-to-PDF button. No server is required — the file can be emailed or hosted as-is. See the dedicated [Interactive Report](Interactive-Report) page for a full walkthrough.
 
-### BAM Files (`alignments/<sample>.bam`)
+### Microbial Sheet (`report/<sample>.odr.txt`)
 
-Post-alignment BAM files for all top hit organisms. Can be viewed in IGV or any BAM-compatible viewer.
+Tabular plain-text version of the ODR data. Contains all organisms including commensals and potentials regardless of `--show_commensals` / `--show_potentials` flags.
 
-### Depth File (`samtools/<sample>.tsv`)
+### Annotated Workbook (`report/<sample>.odr.xlsx`)
 
-Per-position depth table with columns: `chrom`, `position`, `depth`. Each chromosome/contig/scaffold from the organism's assembly is represented.
+Excel version of the same data with VF/AMR protein-annotation columns (when annotation is enabled) and an appended `Metadata` sheet describing the run.
+
+### BAM Files (`alignment/<sample>.<sample>.dwnld.references.bam`)
+
+Post-alignment BAM files (with a `.csi` index) for all top-hit organisms. Can be viewed in IGV or any BAM-compatible viewer.
+
+### Per-sample JSON (`alignment/<sample>.paths.json`)
+
+Structured per-sample results that back the interactive comparison report. These are the preferred input to `make_report.py`.
+
+### Read-removal Stats (`alignment/<sample>_removal_stats_by_taxid.xlsx`)
+
+Per-taxid breakdown of how many reads were removed during conflict resolution, including the LCA-aware (species/genus) accounting used when scoring closely related strains. See [TASS Scoring](TASS-Scoring#11-aggregation-levels).
+
+### Coverage File (`samtools/<sample>.txt`)
+
+Per-reference coverage summary produced by `samtools coverage` for each top-hit organism.
 
 ### Variant Files (`bcftools/`) — Optional
 

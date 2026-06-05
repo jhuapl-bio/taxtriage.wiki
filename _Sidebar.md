@@ -23,6 +23,7 @@
 
 - [Pipeline Modules](Pipeline-Modules)
 - [Output](Output)
+- [Interactive Report](Interactive-Report)
 - [TASS Scoring](TASS-Scoring)
 - [In-Silico Simulation](In-Silico)
 
