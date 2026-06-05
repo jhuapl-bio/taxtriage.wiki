@@ -95,7 +95,9 @@ Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://ben
 | `--reference_fasta <path>` | Local FASTA file, space-separated list of FASTA files, or directory. Header format must be `>accession description` (space between accession and organism name). |
 | `--recursive_reference` | Search `--reference_fasta` directory recursively. |
 | `--get_variants` | Run mpileup for variant calling. Auto-enabled with `--reference_assembly`. |
-| `--assembly <path_or_url>` | Local or remote NCBI RefSeq assembly summary file. Use when NCBI is unreachable or for air-gapped runs. |
+| `--assembly <path_or_url>` | Local path to a pre-downloaded NCBI **RefSeq** assembly summary file (`assembly_summary_refseq.txt`). Skips the live download; required for air-gapped runs. |
+| `--assembly_summary_genbank <path>` | Local path to a pre-downloaded NCBI **GenBank** assembly summary file (`assembly_summary_genbank.txt`). Only meaningful when `--assembly` is also provided — supplies the GenBank half of the lookup table without downloading it at runtime. |
+| `--enable_genbank` | Also download the NCBI GenBank assembly summary at runtime (in addition to RefSeq). Extends the taxid resolution lookup to GenBank-only accessions (GCA entries not mirrored in RefSeq). Disabled by default; adds ~500 MB to startup I/O. |
 | `--custom_accession_map <path>` | TSV file with `accession` and `taxid` columns for manually mapping non-standard accessions not found in any assembly summary or NCBI database. Applied after the assembly summary lookup and before the NCBI E-utilities backup. |
 | `--use_denovo` | Enable de novo assembly (MEGAHIT for Illumina, FLYE for ONT). Disabled by default. |
 | `--use_megahit_longreads` | Use MEGAHIT instead of FLYE for ONT de novo assembly. |
@@ -106,6 +108,27 @@ Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://ben
 | `--thresholds_json <path>` | JSON file with optimal TASS weights per sample type and platform. Defaults to `assets/sampletype_best_thresholds.json`. |
 
 > ⚠️ The `--reference_fasta` FASTA header **must** follow NCBI's format: `>NC_003663.2 Cowpox virus, complete genome`. The accession is followed by a space and then the organism description.
+
+### Taxid Resolution Order
+
+For every genome pulled into the pipeline, TaxTriage needs to resolve the sequence accession to a numeric NCBI taxid. It works through the following steps in order, stopping as soon as a match is found:
+
+1. **RefSeq assembly summary** — The primary source. The GCF/GCA assembly accession is looked up against the `#assembly_accession` column in `assembly_summary_refseq.txt` (downloaded live, or supplied via `--assembly`). This resolves the vast majority of standard reference genomes.
+
+2. **GenBank assembly summary** — If `--enable_genbank` is set (or `--assembly_summary_genbank` is provided alongside `--assembly`), the same lookup is repeated against `assembly_summary_genbank.txt`. GenBank contains a much larger set of GCA-prefixed assemblies that are not mirrored in RefSeq; enabling this catches those genomes at the cost of a larger download and slightly longer startup.
+
+3. **Custom accession map (`--custom_accession_map`)** — A user-supplied TSV with `accession` and `taxid` columns. Applied to any accession that still has no match after both assembly summary lookups. This is the right tool for local reference FASTAs that use non-standard or private accessions (e.g. `CUSTOM_SEQ_001`), or for nuccore accessions (like `OR833055.1`) that exist in NCBI's sequence databases but have no corresponding assembly summary entry. The `accession` column must match the nuccore accession in the FASTA header (not the GCF/GCA assembly ID).
+
+   Example TSV:
+   ```
+   accession	taxid
+   OR833055.1	2697049
+   CUSTOM_SEQ_001	12345
+   ```
+
+4. **NCBI E-utilities fallback** — Always active when internet access is available. For any accession still unresolved after steps 1–3, TaxTriage queries NCBI's `esearch` + `esummary` E-utilities APIs by nuccore accession to retrieve the taxid directly. Providing `--email` (your registered NCBI email) increases the rate limit from 3 to 10 requests/second. Failures are non-fatal — the taxid is left blank and a warning is printed rather than aborting the run. On air-gapped systems this step silently produces no results; use `--custom_accession_map` as a substitute.
+
+> **Air-gapped tip:** Use `--assembly` + `--assembly_summary_genbank` (if needed) to supply pre-downloaded summary files, and `--custom_accession_map` for any accessions not covered by those summaries. This fully replaces all network-dependent taxid resolution.
 
 ---
 
