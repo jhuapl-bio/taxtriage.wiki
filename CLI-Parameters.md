@@ -229,6 +229,19 @@ See [TASS Scoring](TASS-Scoring) for a full explanation of how each metric contr
 
 See [Pipeline Modules → MicroBERT](Pipeline-Modules#microbert-module-optional) for setup details.
 
+When `--microbert` is supplied, the pipeline clusters each sample's aligned reads (`MMSEQS_EASYCLUSTER`), runs the model over the cluster representatives (`MICROBERT_PREDICT`), and produces a per-accession confidence profile (`MICROBERT_PARSE` → `*.microbert.accession.tsv`). The model's per-sequence top-1 probability is aggregated **by the reference accession each read aligned to** (read-support-weighted), so the score attaches to the *detected organism* rather than to the model's own predicted-taxid namespace. `match_paths.py` then joins this profile to each organism via its reference accession(s) and stores it as `mmbert` / `mmbert_model`.
+
+This surfaces two columns in the reports:
+
+| Column | Meaning |
+|---|---|
+| **MicrobeRT Probability** | Model confidence (0–100 %) averaged over the reads aligned to that organism's reference(s). |
+| **MicrobeRT Model** | Name of the MicroBERT model directory used (e.g. `VHDB-nucleotide-transformer-v2-50m-multi-species`). |
+
+They appear in the [Interactive Report](Interactive-Report) **Table** tab (visible by default) and the `mmbert%` column of the Organism Discovery Report PDF.
+
+> **Model domain matters.** The probability reflects what the *chosen model* was trained to recognise. A viral model (e.g. VHDB) scores every organism's reads on a "virus-likeness" basis, so a bacterium may receive a moderate score and a virus a high one — interpret the value relative to the model, not as an absolute identity confidence.
+
 ---
 
 ## Output, Reporting, and Visualization

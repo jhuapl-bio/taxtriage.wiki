@@ -45,6 +45,18 @@ A legend appears only when rescued cells are present, and each marker carries a 
 
 The **"Roll up threshold"** checkbox (Strain view only) is orthogonal to the View-level dropdown: the dropdown chooses *which granularity* you look at, while the checkbox toggles *strict vs. rolled-up* filtering within the Strain view.
 
+### Below-cutoff organisms with VF/AMR hits
+
+When VF/AMR annotation is present (`--annotate`), an organism can fall **below** the TASS cutoff — at the strain, species, *and* genus level — yet still have one or more Virulence-Factor or AMR genes detected for its genus in that same sample. By default these would be hidden by the score filter, which can mask a real pathogenicity signal.
+
+A **"Show below-cutoff organisms with VF/AMR hits"** checkbox in the Filters sidebar (on by default; visible only when annotations are loaded) re-surfaces those organisms as a **faded, italicised row** — marked with a `↓ below cutoff` badge — in both the **Summary → Detections** table and the full **Table** tab. Uncheck it to disable the behaviour.
+
+Important scoping:
+
+- Only organisms that are **already real detections** (present in the data, just below the cutoff) are surfaced — nothing is invented from annotation hits alone.
+- The match is by **genus within the same sample** (the granularity at which VF/AMR hits are recorded).
+- These faded rows appear **only in the detection tables**. KPI cards, the heatmap, the TASS/coverage plots, and the Histogram selector stay restricted to detections that pass the cutoff, so summary statistics are not inflated.
+
 ---
 
 ## Tabs
@@ -58,7 +70,7 @@ The **"Roll up threshold"** checkbox (Strain view only) is orthogonal to the Vie
 | **Coverage** | Per-organism coverage profiles. |
 | **Histogram** | Per-position genome coverage histogram, pre-filtered to a chosen organism + sample. Hidden/disabled for run-level species or genus views where per-position data is not meaningful. |
 | **Explore** | Scatter/bubble and correlogram exploration of metrics across organisms and samples. |
-| **Table** | Full sortable, paginated data table with configurable columns. |
+| **Table** | Full sortable, paginated data table with configurable columns (all columns shown by default, including **MicrobeRT Probability** / **MicrobeRT Model** when `--microbert` was used). |
 | **Proteins (VF/AMR)** | Virulence-factor and AMR gene annotation table. Hidden unless protein annotations are present. |
 | **Map** | Geographic view. Hidden unless run metadata supplies coordinates. |
 | **Run Metadata** | Per-run metadata table. Hidden unless metadata is supplied. |
@@ -70,6 +82,15 @@ The **"Roll up threshold"** checkbox (Strain view only) is orthogonal to the Vie
 - **Sample Type** is its own column (no longer folded into the keyword chips).
 - The **sparkline** in each row draws the genome per-position coverage profile; clicking it jumps to the Histogram tab pre-filtered to that organism + sample, and hovering previews coverage across positions.
 - The **High Consequence** KPI card lists the flagged organisms and the samples they were seen in on hover.
+
+### MicrobeRT columns
+
+When the run used `--microbert`, two columns are available in the **Table** tab (shown by default):
+
+- **MicrobeRT Probability** — the model's confidence (0–100 %), averaged over the reads aligned to that organism's reference accession(s) and weighted by read support.
+- **MicrobeRT Model** — the model directory name used for prediction.
+
+The value is linked to each organism by **reference accession** (parsed from the clustered-read IDs), not by the model's predicted taxonomy, so it populates even when the model classifies into a different taxonomic namespace than the detected organism. The value reflects what the chosen model was trained on — see [CLI Parameters → MicroBERT](CLI-Parameters#microbert-and-aiml-predictions) for the model-domain caveat. The same value appears as `mmbert%` in the Organism Discovery Report PDF.
 
 ---
 
