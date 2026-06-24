@@ -209,6 +209,35 @@ See [TASS Scoring](TASS-Scoring) for a full explanation of how each metric contr
 
 ---
 
+## Novelty Detection (Reference-Free / Open-Set)
+
+The novelty branch classifies the **de novo assembly** (all post-QC reads, aligned or not) with a pluggable backend against a broad database, surfacing organisms the reference panel never aligned. By default it predicts genes with Pyrodigal first and classifies those (`--disable_gene` classifies the whole contigs). It is additive and never alters TASS scores. See [Novelty Detection](Novelty-Detection) for the full walkthrough and the per-backend database table.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `--novelty <backend>` | `false` | Master switch **and** backend selector: `mmseqs2` (translated LCA), `kaiju` (protein translated search), or `bracken` (kraken2 + bracken abundance). `false` disables the branch. |
+| `--disable_gene` | `false` | Skip the default Pyrodigal ORF-prediction step and classify the whole de novo contigs instead of predicted genes. By default (flag off) genes are predicted first, so a near-complete genome contributes several LCA rows; with `--disable_gene` each contig is one query. |
+| `--novelty_db <name\|alias\|path>` | `Kalamari` | Database for the chosen backend. mmseqs2: seqTaxDB name or dir. kaiju: alias (`test`, `viruses`/`viral`, `nr`, `nr_euk`, `refseq`, `refseq_nr`, `refseq_ref`, `progenomes`, `fungi`, `plasmids`, `rvdb`), `*.tgz`, URL, or dir. bracken: alias (`standard[_8gb\|_16gb]`, `viral`, `minusb`, `pluspf[_8gb\|_16gb]`, `pluspfp[_8gb\|_16gb]`, `core_nt`, `gtdb`, `eupathdb`, `ncbi_reference`; `k2_` prefix optional), `*.tar.gz`, URL, or dir. Aliases auto-download. |
+| `--novelty_db_cache <path>` | `${projectDir}/dbs/mmseqs` | `storeDir` cache for the mmseqs2 download. |
+| `--novelty_db_prefix <str>` | `seqTaxDB` | Base name of the mmseqs2 database files inside the db directory. |
+| `--novelty_kaiju_db_cache <path>` | `${projectDir}/dbs/kaiju` | `storeDir` cache for the kaiju download. |
+| `--novelty_kraken2_db_cache <path>` | `${projectDir}/dbs/kraken2` | `storeDir` cache for the bracken/kraken2 download. |
+| `--novelty_kaiju_db_baseurl <url>` | kaiju S3 bucket | Index bucket kaiju aliases are fetched from. |
+| `--novelty_kraken2_db_baseurl <url>` | genome-idx S3 bucket | Index bucket kraken2/bracken aliases are fetched from. |
+| `--novelty_kaiju_mode <greedy\|mem>` | `greedy` | Kaiju run mode. `greedy` (`-a greedy -e 5`) is more sensitive on divergent contigs; `mem` (`-a mem`) uses exact matches only and avoids long conserved contigs collapsing to a genus LCA. kaiju backend only. |
+| `--novelty_weights <w_dark,w_rank,w_idnt>` | `0.5,0.3,0.2` | Weights for the three novelty-score signals: dark fraction, high-rank-only fraction, low-identity tail. |
+| `--novelty_flag_z <float>` | `2.0` | Score threshold (≈ z-score) above which a sample is flagged as novel. |
+| `--novelty_idnt_cut <float>` | `50.0` | Amino-acid % identity below which a best hit counts toward the low-identity tail mass (mmseqs2 pident). |
+| `--novelty_min_reads <int>` | `2` | Candidate floor: minimum hits (contigs for kaiju/mmseqs2, reads for bracken) to report a taxon. `1` surfaces single-contig hits and disables the depth-scaled cutoff. |
+| `--novelty_bracken_readlen <int>` | `100` | bracken `-r` read length (kmer distribution). bracken backend only. |
+| `--novelty_bracken_level <str>` | `S` | bracken `-l` rank level (S = species). bracken backend only. |
+
+**Candidate-gate.** Whether a genus+ taxon is reported as a candidate is controlled by `novelty_score.py`, whose effective cutoff is `max(--novelty_min_reads, ceil(min_cand_frac × placeable_hits))`. The floor is the top-level `--novelty_min_reads` (default `2`). The depth-scaling fraction `min_cand_frac` (default `0.002`) is a script default, not a pipeline flag; the `NOVELTY_SCORE` module forces it to `0` when `--novelty_min_reads ≤ 1`. For very shallow residuals, set `--novelty_min_reads 1`.
+
+> `--novelty` requires de novo contigs, so pair it with `--use_denovo`. It works well alongside a sparse `--reference_fasta`/`--organisms` panel, where the closed-set table is intentionally limited and the novelty branch recovers higher-rank genera. Report-side, the [Detection Rescue](Detection-Rescue) toggles can re-surface sub-threshold and novelty-supported detections without changing any score.
+
+---
+
 ## Annotation and Functional Analysis
 
 | Parameter | Description |
@@ -217,6 +246,8 @@ See [TASS Scoring](TASS-Scoring) for a full explanation of how each metric contr
 | `--annotate_proteins <path>` | FAA file of proteins for annotation. Default: `assets/bvbrc_specialty_genes_with_sequences_taxids_and_sites.faa`. |
 | `--annotate_meta <path>` | Metadata TSV for annotation proteins. Default: `assets/bvbrc_specialty_genes_with_sequences_taxids_and_sites.tsv`. |
 | `--pident <float>` | Minimum percent identity for annotation hits. Default: `75`. |
+
+> VF/AMR annotation runs on each sample's de novo contigs. Samples that assembled contigs but aligned **no** reference now carry their annotation into the comparison report's Summary and VF/AMR views (previously only the Novelty tab showed signal for them). This is automatic when `--annotate` is set — see [Detection Rescue → Annotation of unaligned samples](Detection-Rescue#annotation-of-unaligned-samples).
 
 ---
 

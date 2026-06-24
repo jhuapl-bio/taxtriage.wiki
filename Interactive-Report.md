@@ -57,6 +57,20 @@ Important scoping:
 - The match is by **genus within the same sample** (the granularity at which VF/AMR hits are recorded).
 - These faded rows appear **only in the detection tables**. KPI cards, the heatmap, the TASS/coverage plots, and the Histogram selector stay restricted to detections that pass the cutoff, so summary statistics are not inflated.
 
+### Sub-threshold & novelty-supported organisms
+
+A **"Show sub-threshold & novelty-supported organisms"** checkbox (off by default; shown when novelty data is loaded) re-surfaces two further kinds of hidden row, even in samples that already have passing detections:
+
+- **↓ sub-threshold (aligned)** (blue rail) — below the cutoff, but with reference reads aligned.
+- **✦ novelty, no alignment** (orange rail) — no reference alignment, but the active novelty backend placed this organism's genus/species in the same sample (the Novelty column shows the matching signal).
+
+Rows already shown by the VF/AMR toggle are de-duplicated, all sidebar filters apply, and—as with the other rescues—these rows appear only in the detection tables. See [Detection Rescue](Detection-Rescue) for the full description of all three rescue toggles.
+
+### Right panel and cross-sample charts
+
+- **Every sample is listed** in the right panel, including those with no hits / no alignments / everything filtered out, so they can still be coloured, hidden, renamed, or inspected. Samples with few reads or no alignments carry an amber ⚠ icon whose hover warns that their plots/scores may be unreliable.
+- **Cross-sample charts show detail on hover** rather than crowding the plot: the Feature Compare matrix cells are colour-only (value + per-sample breakdown on hover), the Co-occurrence cells list shared/detected samples, and the **Genera Comparison** chart has a **Show values** toggle that draws numbers only where they fit (no overlap), with the per-genus total at the bar end.
+
 ---
 
 ## Tabs
@@ -72,6 +86,7 @@ Important scoping:
 | **Explore** | Scatter/bubble and correlogram exploration of metrics across organisms and samples. |
 | **Table** | Full sortable, paginated data table with configurable columns (all columns shown by default, including **MicrobeRT Probability** / **MicrobeRT Model** when `--microbert` was used). |
 | **Proteins (VF/AMR)** | Virulence-factor and AMR gene annotation table. Hidden unless protein annotations are present. |
+| **Novelty** | Reference-free / open-set detection on the de novo contigs via the chosen backend (kaiju / bracken / mmseqs2): per-sample novelty score & flag, candidate genus+ taxa, a **method-coverage** breakdown (alignment/TASS vs backend rescue vs dark matter), and a **genus TASS-vs-backend** comparison. Column labels track the active backend. Hidden unless `--novelty` produced data. See [Novelty Detection](Novelty-Detection). |
 | **Map** | Geographic view. Hidden unless run metadata supplies coordinates. |
 | **Run Metadata** | Per-run metadata table. Hidden unless metadata is supplied. |
 
