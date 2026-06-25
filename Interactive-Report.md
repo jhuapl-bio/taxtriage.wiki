@@ -87,8 +87,8 @@ Rows already shown by the VF/AMR toggle are de-duplicated, all sidebar filters a
 | **Table** | Full sortable, paginated data table with configurable columns (all columns shown by default, including **MicrobeRT Probability** / **MicrobeRT Model** when `--microbert` was used). |
 | **Proteins (VF/AMR)** | Virulence-factor and AMR gene annotation table. Hidden unless protein annotations are present. |
 | **Novelty** | Reference-free / open-set detection on the de novo contigs via the chosen backend (kaiju / bracken / mmseqs2): per-sample novelty score & flag, candidate genus+ taxa, a **method-coverage** breakdown (alignment/TASS vs backend rescue vs dark matter), and a **genus TASS-vs-backend** comparison. Column labels track the active backend. Hidden unless `--novelty` produced data. See [Novelty Detection](Novelty-Detection). |
-| **Map** | Geographic view. Hidden unless run metadata supplies coordinates. |
-| **Run Metadata** | Per-run metadata table. Hidden unless metadata is supplied. |
+| **Map** | Geographic view; sample collection map plotted from `latitude` / `longitude`. Hidden unless run metadata supplies coordinates. |
+| **Run Metadata** | Editable per-sample metadata table plus four analysis sub-tabs (Longitudinal, Geographic Comparison, Host & Disease, Cross-Entry Comparison) driven by recognized metadata columns — see [Run Metadata tab and metadata-driven views](#run-metadata-tab-and-metadata-driven-views). Hidden unless samples or metadata are present. |
 
 ### Summary tab details
 
@@ -106,6 +106,42 @@ When the run used `--microbert`, two columns are available in the **Table** tab 
 - **MicrobeRT Model** — the model directory name used for prediction.
 
 The value is linked to each organism by **reference accession** (parsed from the clustered-read IDs), not by the model's predicted taxonomy, so it populates even when the model classifies into a different taxonomic namespace than the detected organism. The value reflects what the chosen model was trained on — see [CLI Parameters → MicroBERT](CLI-Parameters#microbert-and-aiml-predictions) for the model-domain caveat. The same value appears as `mmbert%` in the Organism Discovery Report PDF.
+
+---
+
+## Run Metadata tab and metadata-driven views
+
+The **Run Metadata** tab shows an editable per-sample metadata table and unlocks several cross-sample analyses. Every metadata column you supply — via extra samplesheet columns or a separate `--meta` CSV/XLSX (see [Samplesheet → Metadata Support](Samplesheet#metadata-support)) — appears in this table and is carried into the report. A set of **recognized column names** additionally power dedicated views; columns are matched by exact name (snake_case), so spelling matters.
+
+The table itself is editable in-browser: **Add column**, **Rows for all samples**, **Fill location from lat/long** (reverse-geocodes `latitude` / `longitude` into country / state, needs internet for boundary data), and **Export** (XLSX / CSV / TSV). Edits are saved into the exported report state.
+
+### Recognized metadata columns and what they drive
+
+| Column | Drives | Notes |
+|---|---|---|
+| `latitude`, `longitude` | **Map** tab, **Geographic Comparison**, *Fill location from lat/long* | Numeric. Presence of any lat/lon pair enables the Map tab (`has_geo`). |
+| `collection_time` | **Longitudinal Analysis** sub-tab (X axis) | ISO (`YYYY-MM-DD[ HH:MM:SS]`) or `M/D/YYYY`. A sample needs a parseable value to appear on the timeline. |
+| `sample_origin_country` | **Geographic Comparison** choropleth (Country level) | Standardized origin field. |
+| `sample_origin_state_province_territory` | **Geographic Comparison** choropleth (State / Province level — the default) | Standardized origin field. |
+| `host_scientific_name` | **Host & Disease** (group by host) | |
+| `host_disease` | **Host & Disease** (default grouping) and the **Symptom × Organism** matrix | **Multi-value**: a comma-separated cell (e.g. `runny stool, cramps, cold-like symptoms`) is split into individual symptoms. |
+| `environmental_site` | **Host & Disease** (group by environmental site) | For environmental rather than host-associated samples. |
+| `run_id` | Groups samples by run | Also used in the ODR PDF. |
+| `depth`, `salinity`, `location` | Displayed in the metadata table | `depth` / `salinity` are numeric (m / PSU). |
+| `sequencing_instrument`, `sequencing_platform`, `library_preparation_kit`, `sequencing_protocol_primer_set` | Displayed with friendly labels | Recognized so they render with readable headers. |
+
+Any other column you add is still shown in the table and is available for display/filtering; it just does not feed a dedicated chart.
+
+### Analysis sub-tabs
+
+The Run Metadata tab exposes four sub-tabs. Each shows an explanatory warning (instead of an empty chart) when the metadata it needs is absent:
+
+- **Longitudinal Analysis** — plots a chosen metric (TASS, Coverage, Breadth %, # Reads Aligned, Mean Depth, Minhash Score) over `collection_time` for selected organisms, with linear / log / sqrt Y scaling. Requires a parseable `collection_time` column.
+- **Geographic Comparison** — a choropleth aggregating the visible detections by `sample_origin_country` or `sample_origin_state_province_territory`, shaded by Detections, Samples, # Reads Aligned, or Mean TASS. Hover a country for its state breakdown; click to drill in; Shift-click / right-click to pin a region. Boundary outlines load from a public map CDN (the ranked list still works offline).
+- **Host & Disease** — bar aggregation of detections grouped by `host_disease`, `host_scientific_name`, or `environmental_site`, plus a **Symptom × Organism** matrix counting, per symptom (from `host_disease`), the samples in which each organism was detected. Click a symptom row to drill in.
+- **Cross-Entry Comparison** — compares detection profiles across metadata entries; available once at least two entries are present.
+
+All four respect the sidebar filters and recompute live, so they reflect the current TASS cutoff and view level.
 
 ---
 

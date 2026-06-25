@@ -216,13 +216,24 @@ Provide a separate CSV file with at minimum a `sample` column matching your samp
 
 ### Recognized Metadata Columns
 
+Beyond `sample`, several column names are **recognized** by the interactive report and power dedicated views (Map, Longitudinal, Geographic Comparison, Host & Disease). Names are matched exactly (snake_case), so spelling matters. See [Interactive Report → Run Metadata tab](Interactive-Report#run-metadata-tab-and-metadata-driven-views) for what each one drives.
+
 | Column | Used in Multi-Run Report | Description |
 |---|---|---|
 | `sample` | Yes | Must match samplesheet sample names |
 | `run_id` | Yes | Groups samples by run in the ODR |
-| `latitude` | Yes | Sample collection latitude for geospatial maps |
-| `longitude` | Yes | Sample collection longitude |
-| `collection_time` | Yes | Format: `YYYY-MM-DD HH:MM:SS` (e.g., `2024-03-12 09:45:00`) |
+| `latitude` | Yes | Sample collection latitude; enables the **Map** tab and Geographic Comparison |
+| `longitude` | Yes | Sample collection longitude (pair with `latitude`) |
+| `collection_time` | Yes | Drives **Longitudinal Analysis**. Format: `YYYY-MM-DD HH:MM:SS` (e.g., `2024-03-12 09:45:00`) or `M/D/YYYY` |
+| `sample_origin_country` | Yes | Country for the **Geographic Comparison** choropleth |
+| `sample_origin_state_province_territory` | Yes | State / province / territory for the **Geographic Comparison** choropleth (default level) |
+| `host_scientific_name` | Yes | Host species; a grouping in **Host & Disease** |
+| `host_disease` | Yes | Host disease / symptoms; default **Host & Disease** grouping and the **Symptom × Organism** matrix. Multi-value: comma-separated symptoms are split |
+| `environmental_site` | Yes | Environmental sampling site; a grouping in **Host & Disease** |
+| `depth` | Yes | Numeric (m); shown in the metadata table |
+| `salinity` | Yes | Numeric (PSU); shown in the metadata table |
+| `location` | Yes | Free-text location; shown in the metadata table |
+| `sequencing_instrument`, `sequencing_platform`, `library_preparation_kit`, `sequencing_protocol_primer_set` | Yes | Sequencing metadata; rendered with friendly labels |
 | Any other column | Yes | Included in report for filtering/display |
 
 An example ODR showing metadata in action: [https://jhuapl-bio.github.io/taxtriage/](https://jhuapl-bio.github.io/taxtriage/)
