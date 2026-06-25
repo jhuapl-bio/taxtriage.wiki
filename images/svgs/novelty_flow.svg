@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg
-   viewBox="0 0 940 430"
+   viewBox="0 0 920 630"
    font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
    version="1.1"
    id="svg107"
@@ -11,7 +11,7 @@
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <sodipodi:namedview
-     id="namedview109"
+     id="namedview141"
      pagecolor="#ffffff"
      bordercolor="#000000"
      borderopacity="0.25"
@@ -20,9 +20,9 @@
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
      showgrid="false"
-     inkscape:zoom="0.7767351"
-     inkscape:cx="381.0823"
-     inkscape:cy="270.36244"
+     inkscape:zoom="0.80567149"
+     inkscape:cx="405.87262"
+     inkscape:cy="213.48652"
      inkscape:window-width="1309"
      inkscape:window-height="430"
      inkscape:window-x="0"
@@ -46,12 +46,14 @@
     </marker>
     <style
        id="style5">
-      .box{rx:8;ry:8;stroke-width:1.5;}
+      .box{stroke-width:1.5;}
       .t{font-size:13px;fill:#212529;}
       .tb{font-size:13px;font-weight:700;fill:#212529;}
       .ts{font-size:11px;fill:#495057;}
       .lbl{font-size:11px;fill:#868e96;}
+      .elbl{font-size:11px;font-weight:700;fill:#495057;}
       .edge{stroke:#495057;stroke-width:1.6;fill:none;}
+      .edged{stroke:#868e96;stroke-width:1.4;fill:none;stroke-dasharray:4 3;}
     </style>
   </defs>
   <text
@@ -63,355 +65,458 @@
      id="text9">TaxTriage novelty branch — what the reads go through</text>
   <text
      x="20"
-     y="48"
+     y="46"
      class="ts"
-     id="text11">Reference-free / open-set detection runs on the closed-set residual (reads that aligned to no reference).</text>
-  <!-- Reads -->
+     id="text11">Reference-free / open-set detection. Assembly-first: classifies the de novo assembly built from ALL post-QC reads (aligned or not), via a pluggable backend.</text>
+  <!-- ===== closed-set row ===== -->
   <rect
      x="20"
-     y="80"
+     y="70"
      width="120"
-     height="56"
+     height="54"
      rx="8"
      fill="#e7f5ff"
      stroke="#1c7ed6"
      class="box"
-     id="rect13" />
+     id="rect8" />
   <text
      x="80"
-     y="104"
+     y="93"
      text-anchor="middle"
      class="tb"
-     id="text15">QC reads</text>
+     id="text10">QC reads</text>
   <text
      x="80"
-     y="122"
+     y="110"
      text-anchor="middle"
      class="ts"
-     id="text17">per sample</text>
-  <!-- Alignment -->
+     id="text12">per sample</text>
   <rect
-     x="180"
-     y="80"
-     width="140"
-     height="56"
+     x="175"
+     y="70"
+     width="150"
+     height="54"
      rx="8"
-     fill="#fff"
+     fill="#ffffff"
      stroke="#adb5bd"
      class="box"
-     id="rect19" />
+     id="rect14" />
   <text
      x="250"
-     y="104"
+     y="93"
      text-anchor="middle"
      class="tb"
-     id="text21">Align to references</text>
+     id="text16">Align to references</text>
   <text
      x="250"
-     y="122"
+     y="110"
      text-anchor="middle"
      class="ts"
-     id="text23">minimap2 / bowtie2</text>
+     id="text18">minimap2 / bowtie2</text>
   <line
      x1="140"
-     y1="108"
-     x2="178"
-     y2="108"
+     y1="97"
+     x2="173"
+     y2="97"
      class="edge"
      marker-end="url(#arr)"
-     id="line25" />
-  <!-- Aligned -> TASS (closed set) -->
+     id="line20" />
   <rect
-     x="371.28745"
-     y="198.65466"
-     width="200"
-     height="56"
+     x="360"
+     y="70"
+     width="215"
+     height="54"
      rx="8"
      fill="#e7f5ff"
      stroke="#1c7ed6"
      class="box"
-     id="rect27" />
+     id="rect22" />
   <text
-     x="471.28745"
-     y="222.65466"
+     x="467"
+     y="93"
      text-anchor="middle"
      class="tb"
-     id="text29">Aligned reads → TASS</text>
+     id="text24">Aligned reads → TASS</text>
   <text
-     x="471.28745"
-     y="240.65466"
+     x="467"
+     y="110"
      text-anchor="middle"
      class="ts"
-     id="text31">closed-set scoring (per organism)</text>
-  <path
-     d="m 291.58394,136.8439 c 51.86829,0 15.50261,167.87059 77.70062,78.91345"
+     id="text26">closed-set scoring (per organism)</text>
+  <line
+     x1="325"
+     y1="97"
+     x2="358"
+     y2="97"
      class="edge"
      marker-end="url(#arr)"
-     id="path33"
-     sodipodi:nodetypes="cc" />
-  <text
-     x="524.4035"
-     y="267.57739"
-     class="lbl"
-     id="text35">hit a reference</text>
-  <!-- Unmapped residual -->
+     id="line28" />
+  <!-- ===== de novo assembly ===== -->
   <rect
-     x="370"
-     y="120"
-     width="200"
-     height="56"
-     rx="8"
-     fill="#fff4e6"
-     stroke="#f59f00"
+     x="155.08075"
+     y="150.08075"
+     width="184.59212"
+     height="53.838493"
+     rx="9.8449125"
+     fill="#ffffff"
+     stroke="#adb5bd"
      class="box"
-     id="rect37" />
+     id="rect30" />
   <text
-     x="470"
-     y="144"
+     x="250"
+     y="173"
      text-anchor="middle"
      class="tb"
-     id="text39">Unmapped residual</text>
+     id="text32">De novo assembly</text>
   <text
-     x="470"
-     y="162"
-     text-anchor="middle"
-     class="ts"
-     id="text41">+ de novo contigs (--use_denovo)</text>
-  <path
-     d="M320,120 C345,120 350,150 368,150"
-     class="edge"
-     marker-end="url(#arr)"
-     id="path43" />
-  <text
-     x="326"
+     x="250"
      y="190"
+     text-anchor="middle"
+     class="ts"
+     id="text34">all post-QC reads (SPAdes/Flye)</text>
+  <path
+     d="m 61.38199,126.4824 c 0,41 40,53 93,53"
+     class="edge"
+     marker-end="url(#arr)"
+     id="path36" />
+  <text
+     x="92"
+     y="141.0352"
      class="lbl"
-     id="text45">no reference</text>
-  <!-- Pyrodigal -->
+     id="text38">aligned + unaligned reads</text>
+  <!-- ===== query prep: Pyrodigal ===== -->
   <rect
-     x="610"
-     y="120"
-     width="140"
-     height="56"
+     x="175"
+     y="230"
+     width="150"
+     height="54"
      rx="8"
-     fill="#fff"
+     fill="#ffffff"
      stroke="#adb5bd"
      class="box"
-     id="rect47" />
+     id="rect40" />
   <text
-     x="680"
-     y="144"
+     x="250"
+     y="253"
      text-anchor="middle"
      class="tb"
-     id="text49">Pyrodigal</text>
+     id="text42">Pyrodigal (default)</text>
   <text
-     x="680"
-     y="162"
+     x="250"
+     y="270"
      text-anchor="middle"
      class="ts"
-     id="text51">predict ORFs → .faa</text>
+     id="text44">predict ORFs → .fna genes</text>
   <line
-     x1="570"
-     y1="148"
-     x2="608"
-     y2="148"
+     x1="250"
+     y1="204"
+     x2="250"
+     y2="228"
      class="edge"
      marker-end="url(#arr)"
-     id="line53" />
-  <!-- mmseqs cluster -->
-  <rect
-     x="610"
-     y="200"
-     width="140"
-     height="52"
-     rx="8"
-     fill="#fff"
-     stroke="#adb5bd"
-     class="box"
-     id="rect55" />
+     id="line46" />
   <text
-     x="680"
-     y="222"
-     text-anchor="middle"
-     class="tb"
-     id="text57">MMseqs cluster</text>
+     x="335"
+     y="248"
+     class="lbl"
+     id="text48">--disable_gene → use whole contigs as query</text>
   <text
-     x="680"
-     y="240"
-     text-anchor="middle"
-     class="ts"
-     id="text59">dedupe ~90% id</text>
-  <line
-     x1="680"
-     y1="176"
-     x2="680"
-     y2="198"
+     x="335"
+     y="265"
+     class="lbl"
+     id="text50">--microbert → MMseqs cluster reps as query</text>
+  <!-- ===== backend fan-out ===== -->
+  <text
+     x="399.54245"
+     y="293.58798"
+     class="elbl"
+     id="text52">Backend dispatch — choose with --novelty + point --novelty_db at the matching index</text>
+  <path
+     d="M 250,284 C 250,312 175,316 159,323"
      class="edge"
      marker-end="url(#arr)"
-     id="line61" />
-  <!-- mmseqs taxonomy -->
+     id="path54" />
+  <path
+     d="M 250,284 C 320,312 420,316 460,323"
+     class="edge"
+     marker-end="url(#arr)"
+     id="path56" />
+  <path
+     d="M 250,284 C 360,312 690,314 761,323"
+     class="edge"
+     marker-end="url(#arr)"
+     id="path58" />
+  <!-- mmseqs2 -->
   <rect
-     x="610"
-     y="276"
-     width="140"
-     height="56"
+     x="15"
+     y="325"
+     width="288"
+     height="78"
      rx="8"
      fill="#ebfbee"
      stroke="#2f9e44"
      class="box"
-     id="rect63" />
+     id="rect66" />
   <text
-     x="680"
-     y="300"
+     x="159"
+     y="348"
      text-anchor="middle"
      class="tb"
-     id="text65">MMseqs taxonomy</text>
+     id="text68">MMSEQS_TAXONOMY</text>
   <text
-     x="680"
-     y="318"
+     x="159"
+     y="366"
      text-anchor="middle"
      class="ts"
-     id="text67">LCA vs Kalamari seqTaxDB</text>
-  <line
-     x1="680"
-     y1="252"
-     x2="680"
-     y2="274"
-     class="edge"
-     marker-end="url(#arr)"
-     id="line69" />
-  <!-- per-read LCA -->
+     id="text70">--novelty mmseqs2</text>
+  <text
+     x="159"
+     y="384"
+     text-anchor="middle"
+     class="ts"
+     id="text72">translated-search LCA vs seqTaxDB</text>
+  <!-- kaiju -->
   <rect
-     x="370"
-     y="276"
-     width="200"
-     height="56"
+     x="316"
+     y="325"
+     width="288"
+     height="78"
      rx="8"
-     fill="#fff"
+     fill="#fff4e6"
+     stroke="#f59f00"
+     class="box"
+     id="rect74" />
+  <text
+     x="460"
+     y="348"
+     text-anchor="middle"
+     class="tb"
+     id="text76">KAIJU</text>
+  <text
+     x="460"
+     y="366"
+     text-anchor="middle"
+     class="ts"
+     id="text78">--novelty kaiju · greedy | mem</text>
+  <text
+     x="460"
+     y="384"
+     text-anchor="middle"
+     class="ts"
+     id="text80">protein-level translated search</text>
+  <!-- bracken -->
+  <rect
+     x="617"
+     y="325"
+     width="288"
+     height="78"
+     rx="8"
+     fill="#e3fafc"
+     stroke="#1098ad"
+     class="box"
+     id="rect82" />
+  <text
+     x="761"
+     y="348"
+     text-anchor="middle"
+     class="tb"
+     id="text84">KRAKEN2 → BRACKEN</text>
+  <text
+     x="761"
+     y="366"
+     text-anchor="middle"
+     class="ts"
+     id="text86">--novelty bracken</text>
+  <text
+     x="761"
+     y="384"
+     text-anchor="middle"
+     class="ts"
+     id="text88">count-weighted abundance</text>
+  <!-- ===== common contract ===== -->
+  <rect
+     x="15"
+     y="430"
+     width="890"
+     height="46"
+     rx="8"
+     fill="#f8f9fa"
      stroke="#adb5bd"
      class="box"
-     id="rect71" />
+     id="rect90" />
   <text
-     x="470"
-     y="300"
+     x="460"
+     y="451"
      text-anchor="middle"
      class="tb"
-     id="text73">per-ORF LCA table</text>
+     id="text92">Every backend emits the same contract</text>
   <text
-     x="470"
-     y="318"
+     x="460"
+     y="468"
      text-anchor="middle"
      class="ts"
-     id="text75">query · taxid · rank · name</text>
+     id="text94">per-query (or count-weighted) LCA table  ·  best-hit table with %identity  ·  kraken-style report</text>
   <line
-     x1="608"
-     y1="304"
-     x2="572"
-     y2="304"
+     x1="159"
+     y1="403"
+     x2="159"
+     y2="428"
      class="edge"
      marker-end="url(#arr)"
-     id="line77" />
-  <!-- novelty_score -->
+     id="line96" />
+  <line
+     x1="460"
+     y1="403"
+     x2="460"
+     y2="428"
+     class="edge"
+     marker-end="url(#arr)"
+     id="line98" />
+  <line
+     x1="761"
+     y1="403"
+     x2="761"
+     y2="428"
+     class="edge"
+     marker-end="url(#arr)"
+     id="line100" />
+  <!-- ===== scoring ===== -->
   <rect
-     x="150"
-     y="270"
-     width="180"
-     height="68"
+     x="350"
+     y="500"
+     width="230"
+     height="74"
      rx="8"
      fill="#f8f0fc"
      stroke="#9c36b5"
      class="box"
-     id="rect79" />
+     id="rect102" />
   <text
-     x="240"
-     y="296"
+     x="465"
+     y="524"
      text-anchor="middle"
      class="tb"
-     id="text81">novelty_score.py</text>
+     id="text104">novelty_score.py</text>
   <text
-     x="240"
-     y="314"
+     x="465"
+     y="542"
      text-anchor="middle"
      class="ts"
-     id="text83">dark / high-rank / low-id</text>
+     id="text106">dark · high-rank · low-id</text>
   <text
-     x="240"
-     y="328"
+     x="465"
+     y="558"
      text-anchor="middle"
      class="ts"
-     id="text85">depth-scaled candidate gate</text>
+     id="text108">depth-scaled candidate gate</text>
   <line
-     x1="368"
-     y1="304"
-     x2="332"
-     y2="304"
+     x1="460"
+     y1="476"
+     x2="465"
+     y2="498"
      class="edge"
      marker-end="url(#arr)"
-     id="line87" />
+     id="line110" />
+  <!-- read accounting -->
+  <rect
+     x="615"
+     y="510"
+     width="290"
+     height="56"
+     rx="8"
+     fill="#ffffff"
+     stroke="#868e96"
+     class="box"
+     id="rect112" />
+  <text
+     x="760"
+     y="533"
+     text-anchor="middle"
+     class="tb"
+     id="text114">EXTRACT_UNMAPPED</text>
+  <text
+     x="760"
+     y="551"
+     text-anchor="middle"
+     class="ts"
+     id="text116">read accounting: total / mapped / unmapped / k2</text>
+  <line
+     x1="613"
+     y1="538"
+     x2="582"
+     y2="538"
+     class="edge"
+     marker-end="url(#arr)"
+     id="line118" />
+  <text
+     x="640"
+     y="503"
+     class="lbl"
+     id="text120">denominators for the score</text>
   <!-- outputs -->
   <rect
-     x="40"
-     y="250"
-     width="92"
-     height="40"
+     x="20"
+     y="498"
+     width="130"
+     height="34"
      rx="6"
-     fill="#fff"
+     fill="#ffffff"
      stroke="#9c36b5"
      class="box"
-     id="rect89" />
+     id="rect122" />
   <text
-     x="86"
-     y="268"
+     x="85"
+     y="513"
      text-anchor="middle"
      class="t"
-     id="text91">summary</text>
+     id="text124">summary</text>
   <text
-     x="86"
-     y="283"
+     x="85"
+     y="527"
      text-anchor="middle"
      class="ts"
-     id="text93">score + flag</text>
+     id="text126">score + flag</text>
   <rect
-     x="40"
-     y="300"
-     width="92"
-     height="44"
+     x="20"
+     y="540"
+     width="130"
+     height="34"
      rx="6"
-     fill="#fff"
+     fill="#ffffff"
      stroke="#9c36b5"
      class="box"
-     id="rect95" />
+     id="rect128" />
   <text
-     x="86"
-     y="319"
+     x="85"
+     y="555"
      text-anchor="middle"
      class="t"
-     id="text97">candidates</text>
+     id="text130">candidates</text>
   <text
-     x="86"
-     y="334"
+     x="85"
+     y="569"
      text-anchor="middle"
      class="ts"
-     id="text99">genus+ taxa</text>
+     id="text132">genus+ taxa</text>
   <line
-     x1="150"
-     y1="290"
-     x2="134"
-     y2="280"
+     x1="348"
+     y1="525"
+     x2="152"
+     y2="515"
      class="edge"
      marker-end="url(#arr)"
-     id="line101" />
+     id="line134" />
   <line
-     x1="150"
-     y1="312"
-     x2="134"
-     y2="320"
+     x1="348"
+     y1="548"
+     x2="152"
+     y2="557"
      class="edge"
      marker-end="url(#arr)"
-     id="line103" />
+     id="line136" />
   <text
      x="20"
-     y="400"
+     y="608"
      class="ts"
-     id="text105">Both outputs feed the interactive report's Novelty tab: the per-sample score/flag, the candidate table, the method-coverage bars, and the genus TASS-vs-MMseqs comparison.</text>
+     id="text138">Both outputs feed the interactive report's Novelty tab. Column headers, bucket names, and tooltips track the active backend (e.g. &quot;kaiju&quot; vs &quot;mmseqs&quot;) rather than always reading &quot;MMseqs&quot;.</text>
 </svg>
