@@ -20,6 +20,45 @@ Optional protein-annotation XLSX files (from `--annotate_proteins` / `--annotate
 
 ---
 
+## Offline Reports
+
+The report's own data and JavaScript are always inlined, but a handful of third-party libraries (D3, SheetJS/xlsx, jsPDF, Leaflet, Leaflet.markercluster, and Font Awesome) are loaded from a public CDN when the report is opened. By default those `<script>` / `<link>` tags are left pointing at the CDN, so the machine **viewing** the report needs internet access the first time it loads. For air-gapped or intermittently connected environments, two parameters fold those libraries directly into `all.odr.html` at build time, producing a report that opens with no network at all.
+
+| Mode | What happens | When to use |
+|---|---|---|
+| _default_ (neither flag) | CDN `<script>`/`<link>` tags are kept; the browser fetches the libraries on load. | The viewing machine has internet. Smallest report file. |
+| `--offline_report` | The build step **downloads** each library and embeds it inline. Requires internet on the machine running the pipeline (not on the viewer). | The pipeline host is online but report viewers may be offline. |
+| `--offline_report_files <dir>` | Local copies of the libraries in `<dir>` are embedded inline — **no network at all**. Takes precedence over `--offline_report`. | Fully air-gapped builds, or to pin exact library versions. |
+
+In both offline modes the fonts and marker images those stylesheets reference (Font Awesome webfonts, Leaflet markers) are embedded as base64 data URIs too, so icons and the geographic map markers render offline as well. Only the interactive map's boundary **tiles** still come from a public map service — the ranked geographic list works without them.
+
+### Preparing an `--offline_report_files` directory
+
+A helper script downloads exactly the files the template references (reading the CDN URLs straight out of `assets/heatmap.html`, so it stays in sync with version bumps) and saves them, along with the fonts/images each stylesheet needs, into `assets/offline_report_libs/`:
+
+```bash
+python scripts/fetch_offline_report_libs.py
+```
+
+Run it once from a machine with internet access, commit or copy the resulting folder alongside the pipeline, then build offline reports with:
+
+```bash
+nextflow run . <your args> --offline_report_files assets/offline_report_libs
+```
+
+Files are matched to the template's CDN URLs by **basename**, so the internal folder layout does not matter — only that each referenced file (e.g. `d3.min.js`, `all.min.css`, `fa-solid-900.woff2`) is present somewhere under the directory. If a referenced file is missing, the build fails with an error naming the file and its URL. A repo ships with a ready-made `assets/offline_report_libs/` (see its `README.md`) that you can use directly.
+
+To test the embedding without running the whole pipeline:
+
+```bash
+python bin/report_template.py -t assets/heatmap.html \
+    -o report_offline.html --offline_report_files assets/offline_report_libs
+```
+
+See [CLI Parameters → Output, Reporting, and Visualization](CLI-Parameters#output-reporting-and-visualization) for the flag reference.
+
+---
+
 ## Granularity: Strain, Species, and Genus
 
 A **View level** dropdown in the controls lets you switch the entire report — tables, heatmap, TASS and coverage plots — between three taxonomic granularities:

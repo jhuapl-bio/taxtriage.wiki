@@ -285,6 +285,8 @@ They appear in the [Interactive Report](Interactive-Report) **Table** tab (visib
 | `--integrate_strains_table` | Merge strain rows into the same table row as the parent species. Default: `false` (separate table). |
 | `--sort_alphabetical` | Sort PDF tables alphabetically by organism name instead of High Consequence then TASS score. |
 | `--no_subkey` | Do not split organisms into species and strain sub-tables. |
+| `--offline_report` | Download the interactive report's CDN libraries (D3, xlsx, jsPDF, Leaflet, Font Awesome) at build time and embed them inline, so `all.odr.html` opens without internet. Requires network on the **pipeline** host. Default: `false`. |
+| `--offline_report_files <dir>` | Directory of local copies of those libraries (and their fonts/marker images) to embed inline — a fully offline build with **no network**. Takes precedence over `--offline_report`. Prepare it with `python scripts/fetch_offline_report_libs.py`. See [Interactive Report → Offline Reports](Interactive-Report#offline-reports). |
 
 ---
 
