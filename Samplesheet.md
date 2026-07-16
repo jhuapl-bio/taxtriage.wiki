@@ -204,6 +204,15 @@ sample,platform,fastq_1,type,altitude,collection_date
 Sample_A,ILLUMINA,reads_R1.fastq.gz,blood,1200,2024-03-12
 ```
 
+**Grouping DNA + RNA libraries into one specimen.** Give both libraries the same `specimen` value; the interactive report can then merge them (see the **Cross-Sample Organism Analysis** tab's *Merge* toggle) so prevalence counts the specimen once:
+
+```
+sample,platform,fastq_1,type,specimen
+Patient01_DNA,ILLUMINA,p01_dna_R1.fastq.gz,nasal,Patient01
+Patient01_RNA,ILLUMINA,p01_rna_R1.fastq.gz,nasal,Patient01
+Patient02_DNA,ILLUMINA,p02_dna_R1.fastq.gz,nasal,Patient02
+```
+
 ### Option 2: Separate Metadata CSV (`--meta`)
 
 Provide a separate CSV file with at minimum a `sample` column matching your samplesheet:
@@ -222,6 +231,7 @@ Beyond `sample`, several column names are **recognized** by the interactive repo
 |---|---|---|
 | `sample` | Yes | Must match samplesheet sample names |
 | `run_id` | Yes | Groups samples by run in the ODR |
+| `specimen` | Yes | Groups multiple samples (e.g. a DNA and an RNA library from the same swab) into one **specimen**. Samples sharing a `specimen` value can be merged in the interactive report's **Cross-Sample Organism Analysis** tab so prevalence and per-organism TASS / coverage / reads are computed per specimen rather than per sample. Leave blank for samples that are their own specimen. |
 | `latitude` | Yes | Sample collection latitude; enables the **Map** tab and Geographic Comparison |
 | `longitude` | Yes | Sample collection longitude (pair with `latitude`) |
 | `collection_time` | Yes | Drives **Longitudinal Analysis**. Format: `YYYY-MM-DD HH:MM:SS` (e.g., `2024-03-12 09:45:00`) or `M/D/YYYY` |

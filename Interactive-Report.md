@@ -71,6 +71,60 @@ Rows already shown by the VF/AMR toggle are de-duplicated, all sidebar filters a
 - **Every sample is listed** in the right panel, including those with no hits / no alignments / everything filtered out, so they can still be coloured, hidden, renamed, or inspected. Samples with few reads or no alignments carry an amber ⚠ icon whose hover warns that their plots/scores may be unreliable.
 - **Cross-sample charts show detail on hover** rather than crowding the plot: the Feature Compare matrix cells are colour-only (value + per-sample breakdown on hover), the Co-occurrence cells list shared/detected samples, and the **Genera Comparison** chart has a **Show values** toggle that draws numbers only where they fit (no overlap), with the per-genus total at the bar end.
 
+### Specimen grouping (merge samples)
+
+Multiple **samples** (library-level: e.g. a separate DNA and RNA extraction from one swab) can be treated as a single **specimen** (biological-unit level). Grouping is reversible and view-level only — it never mutates the underlying per-sample data, so toggling it off instantly restores the raw per-sample rows everywhere.
+
+**Where to turn it on**
+
+- A **Merge: On/Off** toggle plus **Group…** and **Combine all** buttons sit above the sample list in the right panel (shown once a run has more than one sample).
+- The same **Merge: On/Off** toggle also appears in the Heatmap tab's controls, next to the **Specimens** label — it reflects and drives the same shared state, so flipping it in either place updates the whole report.
+- **Group…** opens a modal where you drag sample chips into named specimen boxes (or drop onto **+ New specimen**); **Combine all** merges every loaded sample into one specimen in a single click. An **Edit specimens** table (from the heatmap controls) offers the same grouping as a plain list of sample → specimen name fields, for quick text edits instead of dragging.
+
+**Where grouping comes from**
+
+- The default grouping is read from the samplesheet's `specimen` column (or `specimen_id` / `specimen_group` in `--meta`), carried into `SAMPLE_META[sample].specimen`. A sample with no specimen assignment is its own single-member specimen.
+- Any live edit made in the report (drag-and-drop, rename, or the Edit-specimens table) is stored as an in-browser override and takes priority over the samplesheet default. **Reset to samplesheet** in either editor clears these overrides.
+
+**What changes when merge is ON**
+
+Every cross-sample view — Summary, Heatmap, TASS, Coverage, Table, Explore, the Run Metadata analyses, Map markers, VF/AMR genus/property charts and table, and the top banner's specimen/organism/reads counts — switches from one row per **sample** to one row per **specimen**, aggregating the member samples' rows for the same organism at the current view level:
+
+| Field(s) | Aggregation | Rationale |
+|---|---|---|
+| `# Reads Aligned`, `# Unique Reads Aligned`, `# Reads`, `K2 Reads`, `Mean Depth` | **Sum** across members | Read counts and depth from independent libraries are additive. |
+| `TASS Score`, `Species TASS`, `Genus TASS`, `Coverage`, `Covered Bases`, `Breadth %`, `Breadth Score`, `Breadth of Coverage`, `Gini Coefficient`, `Minhash Score`, `MapQ Score`, `Disparity Score`, `Diamond Identity`, `MicrobeRT Probability` | **Max** across members | The strongest evidence in any one library wins rather than being diluted. |
+| `Mean MapQ`, `Mean BaseQ` | **Read-weighted mean** | Avoids letting a small library's quality figure misstate a much larger merged one. |
+| `% Reads`, `RPM`, `RPKM` | **Recomputed** from the merged aligned-read count against the specimen's combined input/classified reads (visible, non-hidden members only) | Keeps normalized abundance consistent with the merged denominator instead of inheriting one member's ratio. |
+| `High Consequence`, `Passes Threshold` | **OR** (any member true ⇒ true) | A flag detected in any one library should not be lost by merging. |
+| `Mol Type` | `"both"` if members mix DNA and RNA, else the shared value | Surfaces mixed-library specimens explicitly. |
+| Every other column | Taken from the member row with the **highest TASS score** | A single representative row supplies fields with no defined aggregation rule. |
+
+A specimen with only one contributing sample passes through unaggregated. Merged rows carry a small **"merged ×N"** badge (hover to see the member sample names) anywhere a specimen appears, and merged Summary/Table rows are tagged so a collapsed call is distinguishable from a directly-detected one.
+
+**Prevalence and TASS-cutoff interaction**
+
+- Prevalence % (Explore, co-occurrence, etc.) is computed against the number of distinct **specimens** with at least one positive detection when merge is on, instead of the number of samples — this denominator is decoupled from the live TASS slider so it reflects everything that ever tested positive, not just what currently clears the cutoff.
+- The per-sample-type TASS cutoff (see [TASS Cutoff](#tass-cutoff-per-sample-type) below) is unaffected by merging — the cutoff is still applied to each row's `Sample Type` before rows are aggregated into their specimen.
+
+**Conflicting metadata**
+
+Merging can combine samples whose run metadata disagrees (e.g. different `latitude`/`longitude`, `collection_time`, or `run_id`). Before applying a merge, the **Group…** modal scans every field on the affected samples (skipping pipeline bookkeeping fields like `total_reads` or `best_cutoffs`) and, for any field where members disagree:
+
+- **Single-valued fields** (e.g. location, collection time) are flagged as a warning and you pick which member's value the merged specimen keeps, via a dropdown per field.
+- **Multi-valued fields** (e.g. `host_disease`, which can carry a comma-separated list of symptoms) are automatically **union-merged** — no conflict, just a note showing the combined value.
+
+Your choices are stored per specimen and re-applied automatically the next time metadata is edited, until you regroup.
+
+**Coloring a specimen**
+
+A merged specimen can be recolored the same way an individual sample can — via a small color swatch — from either of two places, and both stay in sync (the color is stored once, keyed by specimen name):
+
+- The colored **envelope box** that wraps a merged specimen's rows directly in the right-panel sample list (a swatch sits next to the drag handle in the box's header).
+- Each specimen's box inside the **Group…** modal.
+
+Picking a new color updates the box, its member rows, the heatmap/legend, and any map markers immediately.
+
 ---
 
 ## Tabs
