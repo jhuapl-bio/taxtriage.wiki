@@ -105,6 +105,13 @@ Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://ben
 | `--generate_iss` | Generate InSilicoSeq (Illumina) simulated reads for benchmarking. |
 | `--generate_nanosim` | Generate NanoSim (ONT) simulated reads for benchmarking. |
 | `--nanosim_training <path>` | Required with `--generate_nanosim`. Path to the NanoSim model directory. |
+| `--sim_subsample` | Subsample the master synthetic dataset into a defined read-count series (spike-in / dilution datasets). See [In-Silico](In-Silico#subsampling-spike-in--dilution-series-datasets). |
+| `--sim_subsample_mode <consistent\|randomized>` | `consistent` = nested prefixes (each dataset is a superset of the smaller one); `randomized` = each dataset independently sampled. Default `randomized`. |
+| `--sim_series_counts <list>` | Explicit read-count list for the series, e.g. `'100,500,1000,5000'`. One dataset per value. |
+| `--sim_series_start / --sim_series_step / --sim_series_n` | Generator alternative to `--sim_series_counts`: evenly spaced counts (`start + i*step` for `n` datasets). |
+| `--sim_series_replicates <int>` | Dilution series: number of datasets produced per read count (randomized mode). Default `1`. |
+| `--sim_subsample_seed <int>` | RNG seed for reproducible randomized subsampling. Default `42`. |
+| `--sim_keep_subsampled_fastq` | Publish the subsampled FASTQs. Off by default: only index files + manifest are kept, and FASTQs are reconstructable via `bin/reconstruct_insilico_reads.py`. |
 | `--thresholds_json <path>` | JSON file with optimal TASS weights per sample type and platform. Defaults to `assets/sampletype_best_thresholds.json`. |
 
 > ⚠️ The `--reference_fasta` FASTA header **must** follow NCBI's format: `>NC_003663.2 Cowpox virus, complete genome`. The accession is followed by a space and then the organism description.

@@ -42,6 +42,46 @@ When both are enabled, each produces a separate insilico sample per non control 
 | `--nanosim_base`     | required, default is "training" | String  | Base filename for training model files within the training directory. Check the basename of the files in the model folder when specifying |
 | `--sim_ont_divisor`  | `40`                            | Integer | ONT read count divisor: `ont_nreads = sim_nreads / sim_ont_divisor`                                                                       |
 
+### Subsampling: Spike-in & Dilution-Series Datasets
+
+When `--sim_subsample` is set, TaxTriage generates a single **master** synthetic dataset per sample (via ISS/NanoSim as above) and then derives a **series of smaller datasets** from it, each with a defined read count. Only the derived datasets flow downstream as analysed samples; the master is the source pool.
+
+| Parameter                    | Default        | Type    | Description                                                                                                                                     |
+| ---------------------------- | -------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--sim_subsample`            | `false`        | Boolean | Enable subsampling of the master synthetic dataset into a read-count series                                                                     |
+| `--sim_subsample_mode`       | `'randomized'` | String  | `consistent` = nested prefixes (dataset _n+1_ contains all reads of dataset _n_); `randomized` = each dataset independently sampled             |
+| `--sim_series_counts`        | none           | String  | Explicit read-count list, e.g. `'100,500,1000,5000,10000'`. One dataset per value                                                               |
+| `--sim_series_start`         | none           | Integer | Generator (alternative to the list): first read count                                                                                          |
+| `--sim_series_step`          | none           | Integer | Generator: increment between datasets                                                                                                           |
+| `--sim_series_n`             | none           | Integer | Generator: number of datasets                                                                                                                   |
+| `--sim_series_replicates`    | `1`            | Integer | Dilution series: number of datasets (`x`) produced **per read count** (randomized mode only)                                                    |
+| `--sim_subsample_seed`       | `42`           | Integer | RNG seed for reproducible randomized subsampling                                                                                                |
+| `--sim_keep_subsampled_fastq`| `false`        | Boolean | If `false`, only the read-index files + manifest are published; the FASTQs live only in the work dir and can be reconstructed on demand         |
+
+**How the two request types map to parameters**
+
+- **Consistent spike-in** (each incremental dataset is a superset of the smaller one): `--sim_subsample_mode consistent` with a `--sim_series_counts` list. Reads are the first _n_ of the master in file order, so nesting is exact.
+- **Randomized spike-in** (two datasets of equal size share reads only by chance): `--sim_subsample_mode randomized`.
+- **Dilution series** (defined read counts, `x` datasets each): `--sim_subsample_mode randomized` + `--sim_series_replicates x`.
+
+**Storage & reconstruction.** Every derived dataset is fully described by a gzip'd list of 0-based read indices into its master FASTQ (`indices/<dataset_id>.idx.gz`), catalogued in `<sample>_subsample_manifest.tsv`. Because the selection is captured by the index file, the (large) subsampled FASTQs can be deleted after analysis (the default — `--sim_keep_subsampled_fastq false`) and rebuilt later from the master + index file:
+
+```bash
+# Single-end
+bin/reconstruct_insilico_reads.py \
+    --index indices/sample1_insilico_iss_ss_randomized_c1000_r1.idx.gz \
+    --r1 master.fastq.gz \
+    --out-r1 rebuilt.fastq.gz
+
+# Paired-end (an index refers to a read PAIR)
+bin/reconstruct_insilico_reads.py \
+    --index indices/sample1_insilico_iss_ss_randomized_c1000_r1.idx.gz \
+    --r1 master_R1.fastq.gz --r2 master_R2.fastq.gz \
+    --out-r1 rebuilt_R1.fastq.gz --out-r2 rebuilt_R2.fastq.gz
+```
+
+Each derived dataset is emitted as its own sample with id `<parent>_ss_<mode>_c<count>_r<replicate>` and `meta.subsample = true`, so it flows through the standard ALIGNMENT → REPORT path exactly like any other insilico sample.
+
 ## Pipeline Architecture
 
 ```
