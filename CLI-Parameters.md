@@ -205,6 +205,8 @@ The [Taxid Resolution Order](#taxid-resolution-order) above runs **accession →
 
 ## Pathogen Discovery and Reporting Filters
 
+> Primary pathogens are always shown; the `--show_*` flags only reveal the lower-severity categories. See [Microbial Categories](Microbial-Categories) for what each category means and how it is resolved per body site.
+
 | Parameter | Description |
 |---|---|
 | `--pathogens <path>` | Custom pathogen annotation sheet (same format as `assets/pathogen_sheet.csv`). |
@@ -213,7 +215,9 @@ The [Taxid Resolution Order](#taxid-resolution-order) above runs **accession →
 | `--compress_species` | Collapse all ODR annotations to species level. Default: `FALSE`. |
 | `--show_commensals` | Show commensal organisms in the final report. Default: hidden. |
 | `--show_potentials` | Show potential pathogens in the final report. Default: hidden. |
+| `--show_opportunistics` | Show opportunistic pathogens in the final report. Default: hidden. |
 | `--show_unidentified` | Show unannotated organisms in the final report. Default: hidden. |
+| `--remove_commensal` | Drop commensal taxids from the candidate list before alignment. Ignored for sterile sample types. Default: `FALSE`. |
 | `--add_irregular_top_hits` | Add organisms with irregular abundance distributions (z-score outliers) to top hits. Default: `false`. |
 | `--distributions <path>` | Custom `.tsv.gz` or `.tsv` abundance distributions file (replaces HMP defaults). |
 | `--min_conf <float>` | Minimum TASS confidence score to appear in the PDF report. |

@@ -28,6 +28,7 @@ The final analysis output is an **Organism Discovery Report (ODR)** — a single
 | [Pipeline Modules](Pipeline-Modules) | Step-by-step breakdown of the workflow |
 | [Output](Output) | Understanding output files and directories |
 | [TASS Scoring](TASS-Scoring) | How the confidence score is calculated |
+| [Microbial Categories](Microbial-Categories) | Primary, Opportunistic, Potential, Commensal — what they mean and how to read them |
 | [In-Silico Simulation](In-Silico) | Simulated read validation |
 | [Cloud & Seqera](Cloud-and-Seqera) | Running on AWS with Nextflow Tower / Seqera |
 | [Geneious Plugin](Geneious-Plugin) | Geneious Prime integration |

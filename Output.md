@@ -122,7 +122,7 @@ The main deliverable. Example report:
 | **Coverage** | Fraction of reference genome covered |
 | **HHS Percentile** | Abundance rank vs. HMP healthy human dataset |
 | **IsAnnotated** | Present in pathogen sheet |
-| **Microbial Category** | Unknown / Commensal / Primary / Opportunistic / Potential |
+| **Microbial Category** | Unknown / Commensal / Primary / Opportunistic / Potential — see [Microbial Categories](Microbial-Categories) |
 | **High Consequence** | Always shown in PDF regardless of TASS cutoff |
 | **Gini Coefficient** | Coverage distribution inequality (0=uneven, 1=uniform) |
 | **Mean BaseQ** | Average base quality across aligned reads |
@@ -183,7 +183,7 @@ You can modify the sheet or provide your own with `--pathogens`. Required column
 
 1. `name` — Organism name (doesn't need to match NCBI exactly)
 2. `taxid` — NCBI taxonomy ID
-3. `general_classification` — `Primary`, `Opportunistic`, `Potential`, or `Commensal`
+3. `general_classification` — `Primary`, `Opportunistic`, `Potential`, or `Commensal` (see [Microbial Categories](Microbial-Categories) for definitions, site-aware resolution, and interpretation)
 4. `high_consequence` — `TRUE`/`FALSE` — always shown in PDF regardless of TASS score
 
 Optional but recommended:

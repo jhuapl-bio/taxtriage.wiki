@@ -25,6 +25,7 @@
 - [Output](Output)
 - [Interactive Report](Interactive-Report)
 - [TASS Scoring](TASS-Scoring)
+- [Microbial Categories](Microbial-Categories)
 - [Novelty Detection](Novelty-Detection)
 - [Detection Rescue](Detection-Rescue)
 - [In-Silico Simulation](In-Silico)

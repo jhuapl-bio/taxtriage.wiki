@@ -83,7 +83,7 @@ In the rare event a release contains a bug:
 The curated pathogen sheet (`assets/pathogen_sheet.csv`) can be extended without code changes:
 
 1. Add new rows to the CSV with at minimum: `name`, `taxid`, `general_classification`, `high_consequence`
-2. Optionally add `pathogenic_sites` and `commensal_sites` columns for site-specific annotation
+2. Optionally add `pathogenic_sites` and `commensal_sites` columns for site-specific annotation. Prefer these over changing `general_classification` — they make the annotation conditional on body site instead of global. See [Microbial Categories](Microbial-Categories#8-curating-categories) for curation guidance.
 3. Optionally set `assembly_accession` (`GCF_*` / `GCA_*`) to pin a specific validated genome for that organism — it is used **accession-first** at download time, falling back to taxid-based selection when blank (see [Assembly Selection Order](CLI-Parameters#assembly-selection-order)). This column is appended last and regenerated automatically when the database is rebuilt, so hand-edits to it may be overwritten.
 4. Open a GitHub issue to request additions to the default sheet
 
