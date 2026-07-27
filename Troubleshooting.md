@@ -188,6 +188,29 @@ If NanoPlot fails with an empty directory or empty FASTQ, that sample had no rea
 
 ---
 
+## A Species Scores 80+ but All Its Strains Score Below 10
+
+This gap is itself the diagnosis: strain-level scores are computed directly from covered bases ÷ genome length, while species and genus levels apply roll-up coverage overrides. When the two disagree that sharply, the override is the suspect, not the alignment.
+
+**Confirm it** by comparing two columns of the same species row in the interactive report:
+
+| Column | Suspicious pattern |
+|---|---|
+| `Coverage` | high — 80–100 |
+| `Breadth %` | near zero — 0.00–0.05 |
+
+Those two describe the same organism and should not disagree. `Breadth %` is honest (covered bases ÷ full genome length); `Coverage` is the roll-up override. If `Coverage` is high while `Breadth %` is ~0, the override has latched onto a small accession.
+
+**Why it happens.** The species-level coverage override takes the maximum breadth fraction across member accessions, and an accession is one BAM reference — one *contig*. For chromosome-level assemblies one accession is the genome and this is correct. For scaffold-level draft assemblies (many eukaryotic references, and any `GCA_` assembly still in thousands of pieces) a single read covering one ~900 bp scaffold yields a 0.94 breadth fraction that is then applied to the whole genome. That value drives the breadth term *and* opens the minhash gate — the two heaviest default weights — so TASS lands near 90 for an organism that is absent.
+
+**What to do.** Current defaults (`--rep_breadth_min_frac 0.01`, `--rep_breadth_min_len 50000`) already require an accession to be a meaningful fraction of the genome before it can set the group maximum. If you still see the pattern, the offending accession is clearing those bars — raise either value and re-run the scoring step. Check the `[LCA] representative-breadth eligibility:` line in the `match_paths.py` log to see how many accessions were excluded.
+
+Legitimate low-breadth detections do exist — a genuine sterile-site pathogen at very low titre. Distinguish them by checking whether reads are spread across *many* large accessions (real) or concentrated on a few tiny ones (artefact), and by whether the same organism scores consistently across replicate samples.
+
+See [TASS Scoring 11.3](TASS-Scoring#113-size-eligibility-for-the-representative-coverage-maximum) for the full mechanism.
+
+---
+
 ## Debugging a Specific Step
 
 When a module fails, you can inspect and rerun its exact command:

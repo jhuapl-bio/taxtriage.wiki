@@ -189,6 +189,7 @@ You can modify the sheet or provide your own with `--pathogens`. Required column
 Optional but recommended:
 - `pathogenic_sites` — Comma-separated body sites where this organism is pathogenic
 - `commensal_sites` — Sites where this organism is commensal (overrides general classification for those sites)
+- `assembly_accession` — Curated `GCF_*` / `GCA_*` assembly to pin for this organism. When set, it is downloaded directly (accession-first) instead of the pipeline picking an assembly by taxid; see [Assembly Selection Order](CLI-Parameters#assembly-selection-order). Auto-generated during the database build and kept as the last column; leave blank to let TaxTriage choose.
 
 To request new organisms be added to the default sheet, open a GitHub issue.
 

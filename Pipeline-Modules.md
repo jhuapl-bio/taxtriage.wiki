@@ -91,6 +91,8 @@ Reference genomes for all top hit organisms are obtained:
 - **Default (internet):** Downloaded from NCBI FTP using the assembly summary file.
 - **Offline:** Provided via `--reference_fasta` (local FASTA) or `--assembly` (local assembly summary).
 
+Which assembly is chosen per organism follows the [Assembly Selection Order](CLI-Parameters#assembly-selection-order): a curated `assembly_accession` from the pathogen sheet is used first (accession-first), otherwise the best local taxid match is picked by priority tier (representative → reference → complete genome → other), preferring RefSeq over GenBank on ties.
+
 A FASTA index is built for Bowtie2 (Illumina) at this stage.
 
 ---

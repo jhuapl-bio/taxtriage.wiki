@@ -342,6 +342,8 @@ mapq_scale = 0.9² = 0.81
 breadth_log_score = 1.0 × 0.81 = 0.81
 ```
 
+> **Where $c$ comes from at species/genus level.** At the strain level $c$ is simply covered bases ÷ reference length. At the species and genus levels it is subject to the roll-up overrides in [11.2](#112-speciesgenus-roll-up-score-overrides) — in particular a **maximum across member accessions**, which is size-gated to avoid a single small scaffold standing in for a whole genome ([11.3](#113-size-eligibility-for-the-representative-coverage-maximum)). Because the sigmoid saturates by ~1.5 % coverage, this input is worth checking first when a species breadth score looks implausibly high next to its reported `Breadth %`.
+
 ### 5.5 Tunable Parameters by Sample Type
 
 | Sample Type   | Midpoint | Steepness | Why                                                |
@@ -542,6 +544,14 @@ Here $w_b$ and $w_g$ are weights that control how much the breadth sigmoid vs. t
 ```
 
 > **Note:** The value stored as `minhash_reduction` is the _confidence_ value, not the raw minhash score itself. This means the minhash component represents how confident we are that the organism's alignment signal is real — primarily driven by whether the organism has meaningful genome breadth.
+
+At the group (species/genus) levels the gate is the product of three factors, **all** of which must be healthy for minhash to survive:
+
+```math
+\text{gate} = \text{depth\_conc\_penalty} \times \text{contig\_penalty} \times \text{breadth\_sigmoid}(c)
+```
+
+Note that `breadth_sigmoid(c)` here uses the **same** $c$ as the breadth component, so an inflated group coverage does not just raise breadth — it simultaneously unlocks the minhash term, and the two are the two largest weights in the default profile. This coupling is why a single bad coverage value moves TASS so far; see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) for the guard and the worked *P. vivax* example.
 
 ### 7.4 Low-Read Penalty with Coverage Bypass
 
@@ -995,7 +1005,7 @@ To fix this, `match_paths.py` now builds **accession → species (`subkey`)** an
 When the strain rows are aggregated to species and genus, the strain-removal coverage would still understate the group. The aggregation therefore applies three overrides built from the LCA-aware columns:
 
 - **Union breadth.** Species/genus breadth is measured as the union of member coverage — Σ covered-bp ÷ Σ reference length under same-rank-LCA removal — so it reflects cross-*species* separability rather than intra-strain competition. This overrides the strain-derived `Breadth New` / `Δ⁻¹ Breadth` feeding the minhash score.
-- **Representative (best-strain) coverage.** Because near-identical conspecific strains are essentially the same genome, the group's coverage is taken as the **maximum** per-member breadth fraction (and the max against each strain's actual post-removal coverage), not the length-weighted pool. This prevents one divergent or poorly covered member reference from diluting an otherwise ~100 % species call. It also guards against conserved cross-species regions (rRNA, housekeeping genes) being stripped by species-LCA removal and making the representative fraction look artificially low.
+- **Representative (best-strain) coverage.** Because near-identical conspecific strains are essentially the same genome, the group's coverage is taken as the **maximum** per-member breadth fraction (and the max against each strain's actual post-removal coverage), not the length-weighted pool. This prevents one divergent or poorly covered member reference from diluting an otherwise ~100 % species call. It also guards against conserved cross-species regions (rRNA, housekeeping genes) being stripped by species-LCA removal and making the representative fraction look artificially low. **This maximum is restricted to accessions large enough to represent the genome** — see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) below.
 - **Pre-MAPQ read count.** Strain-level `numreads` only counts reads with MAPQ ≥ `--minmapq` (default 7). For near-identical strains most reads have MAPQ 0 — ambiguous about *which strain*, but not about the species — so species/genus RPM/abundance instead use the pre-MAPQ count (reads surviving species-LCA removal regardless of MAPQ), summed per group without double counting.
 
 The combined effect is "MAPQ relief": e.g. in the *Salmonella* test, species-level effective minhash factor rises from 0.134 to 0.682, so a real species/genus call survives even when no single strain does. In the [interactive report](Interactive-Report#roll-up-rescue-markers) these are surfaced as the orange (species) / purple (genus) roll-up rescue markers.
@@ -1003,6 +1013,50 @@ The combined effect is "MAPQ relief": e.g. in the *Salmonella* test, species-lev
 A related fix injects each reference's mean conflict MAPQ into the shared-windows cluster-dominance record so the dominant-organism gate floor in `optimize_weights.py` activates on that path too (previously a missing value silently forced the floor to 0).
 
 > **Disabling removal for comparison.** `--no_read_removal` (a clearer alias of `--skip_read_removal_scoring`) computes conflict regions and writes the stats to disk but applies **no** read removal to the scoring inputs — coverage, Gini, numreads and TASS all derive from the complete original alignment set. Useful for an on/off TASS comparison when post-removal coverage is very low.
+
+### 11.3 Size eligibility for the representative-coverage maximum
+
+The representative-coverage override in 11.2 takes a **maximum across members**. The subtlety is what counts as a member: `comparison_df` is indexed **per accession**, and an accession is one BAM reference — that is, **one contig**, not one genome. For a chromosome-level assembly the two coincide (one accession *is* the genome) and the maximum behaves exactly as intended. For a **scaffold-level draft assembly** they do not.
+
+The failure mode this creates:
+
+> *Plasmodium vivax* is distributed as ~2,700 unplaced scaffolds of ~1 kb each, totalling 27 Mb. A handful of stray ONT reads land on 5 scaffolds. One ~850 bp read covers 848 bp of a **906 bp scaffold** → that accession's breadth fraction is **0.936**. The maximum promotes 0.936 to the coverage of the entire species, even though true species breadth is 5,060 ÷ 27,013,691 = **0.019 %**.
+
+That single value is not confined to the breadth term. `agg['coverage']` is consumed four separate times in `calculate_normalized_groups`, so one inflated number cascades:
+
+| Consumer | With true breadth (0.019 %) | With the scaffold maximum (93.6 %) |
+|---|---|---|
+| `breadth_log_score` (5.4) | 0.000 | 1.000 |
+| minhash `_breadth_gate` (7.3) | 0.000 — gate shut | 1.000 — gate open, minhash 0 → 0.958 |
+| `_depth_conc_penalty` (6) | crushed | efficiency looks ideal |
+| dominant-organism gate floor (7.4) | — | raised |
+
+Species TASS lands at **~89** for an organism that is not present. The strain-level rows are unaffected and score correctly (2.6–5.0), which is the diagnostic signature: **a species scoring 80+ while every one of its strains scores below 10 is this bug.**
+
+**The guard.** An accession may set its group's maximum only if it is large enough to plausibly represent the genome — it must clear **either** bar:
+
+```math
+\text{len}_{\text{acc}} \geq f \cdot \sum_{\text{group}} \text{len} \quad\textbf{or}\quad \text{len}_{\text{acc}} \geq L_{\min}
+```
+
+where $f$ = `--rep_breadth_min_frac` (default 0.01, i.e. 1 % of the group's total reference length) and $L_{\min}$ = `--rep_breadth_min_len` (default 50,000 bp). If **no** accession in a group qualifies, the group receives no representative override at all and falls back to the pooled Σ covered ÷ Σ length. Setting both to `0` restores the pre-guard behaviour.
+
+The bars are deliberately loose. A 4.6 Mb *E. coli* chromosome clears both by orders of magnitude and still sets the maximum; its 5 kb plasmid at 100 % coverage does not. The three-strain *Salmonella* case from 11.2 is byte-for-byte unchanged (coverage 0.99, TASS 92.85 before and after).
+
+**Interaction with the contig-utilisation penalty.** The Gini contig-utilisation penalty (6, step "Fix 1") exists precisely to catch "reads on 5 of 2,700 contigs", and it also multiplies into the minhash coverage gate. It was silently inert at the species and genus levels: it counted `len(entries)`, and at those levels `entries` are **strain** records — typically one — so the group saw `1/1` contigs and applied no penalty. It now sums the `n_contigs_total` / `n_contigs_covered` stamped onto each member by the strain-level aggregation, falling back to `len(entries)` only when members carry no such annotation (i.e. at the strain level itself, where `entries` genuinely *are* contigs). *P. vivax* now presents as `5/2700` → penalty ≈ 0.09.
+
+The two guards are independent and complementary: size eligibility stops the fabricated coverage value at the source, and the contig-utilisation penalty catches groups where a large accession is genuinely eligible but the reads are still concentrated on a tiny slice of it.
+
+**Verification.** `bin/test_rep_breadth_scaffold_fp.py` reproduces the case above from the observed contig lengths and asserts both guards, the score collapse, and the *E. coli* / *Salmonella* non-regressions:
+
+| | before | after |
+|---|---|---|
+| representative override | 0.9360 | none — no eligible accession |
+| `coverage` | 0.9360 | 0.000187 |
+| `breadth_log_score` | 1.0000 | 0.0000 |
+| `minhash_reduction` | 0.9580 | 0.0000 |
+| contig fraction | 1/1 | 5/2700 |
+| **species TASS** | **87.86** | **6.11** |
 
 ---
 

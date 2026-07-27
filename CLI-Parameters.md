@@ -112,6 +112,10 @@ Additional Kraken2 databases: [benlangmead.github.io/aws-indexes/k2](https://ben
 | `--sim_series_replicates <int>` | Dilution series: number of datasets produced per read count (randomized mode). Default `1`. |
 | `--sim_subsample_seed <int>` | RNG seed for reproducible randomized subsampling. Default `42`. |
 | `--sim_keep_subsampled_fastq` | Publish the subsampled FASTQs. Off by default: only index files + manifest are kept, and FASTQs are reconstructable via `bin/reconstruct_insilico_reads.py`. |
+| `--background_reads <path>` | Dilute a real FASTQ (single-end / R1) into the same read-count series instead of/alongside synthetic reads. Enables the natural-background dilution series. See [In-Silico → Natural background](In-Silico#natural-background-dilution-series-real-reads). |
+| `--background_reads2 <path>` | Background R2 FASTQ for paired-end input; omit for single-end. |
+| `--background_platform <ILLUMINA\|OXFORD\|PACBIO>` | Platform for the background sample. Default: ILLUMINA if paired, else OXFORD. |
+| `--background_name <str>` | Sample id for the background source (prefix for its subsample dataset ids). Default `background`. |
 | `--thresholds_json <path>` | JSON file with optimal TASS weights per sample type and platform. Defaults to `assets/sampletype_best_thresholds.json`. |
 
 > ⚠️ The `--reference_fasta` FASTA header **must** follow NCBI's format: `>NC_003663.2 Cowpox virus, complete genome`. The accession is followed by a space and then the organism description.
@@ -136,6 +140,27 @@ For every genome pulled into the pipeline, TaxTriage needs to resolve the sequen
 4. **NCBI E-utilities fallback** — Always active when internet access is available. For any accession still unresolved after steps 1–3, TaxTriage queries NCBI's `esearch` + `esummary` E-utilities APIs by nuccore accession to retrieve the taxid directly. Providing `--email` (your registered NCBI email) increases the rate limit from 3 to 10 requests/second. Failures are non-fatal — the taxid is left blank and a warning is printed rather than aborting the run. On air-gapped systems this step silently produces no results; use `--custom_accession_map` as a substitute.
 
 > **Air-gapped tip:** Use `--assembly` + `--assembly_summary_genbank` (if needed) to supply pre-downloaded summary files, and `--custom_accession_map` for any accessions not covered by those summaries. This fully replaces all network-dependent taxid resolution.
+
+### Assembly Selection Order
+
+The [Taxid Resolution Order](#taxid-resolution-order) above runs **accession → taxid**. This section is the reverse direction — **taxid → assembly** — i.e. deciding *which* genome to download for each top-hit organism (`download_fastas.py`, used by the `DOWNLOAD_ASSEMBLY` module). TaxTriage picks an assembly in this order, stopping at the first that resolves:
+
+1. **Curated accession (accession-first)** — If the organism's row in the pathogen sheet (`assets/pathogen_sheet.csv`, or your `--pathogens` sheet) has a non-empty `assembly_accession`, that exact assembly (`GCF_*` / `GCA_*`) is used, provided it exists in the supplied assembly summary. This lets you **pin a specific, validated genome** per organism and bypass the heuristic ranking below. Matching is keyed by both taxid and organism name, so it works in taxid mode and in `--fuzzy` (name) mode.
+
+2. **Local taxid match with priority tiers** — Otherwise, every assembly whose taxid matches is ranked and the best is chosen, highest priority first:
+
+   | Priority | `assembly_level` / category |
+   |---|---|
+   | 0 (best) | `representative genome` |
+   | 1 | `reference genome` |
+   | 2 | `Complete Genome` |
+   | 3 | anything else (scaffold / contig level) |
+
+   Ties — and equal-tier candidates — are broken by **source order**: the RefSeq summary (`assembly_summary_refseq.txt`) is consulted before GenBank (`assembly_summary_genbank.txt`), so a RefSeq assembly is preferred over an equivalent GenBank one. (`--enable_genbank` only *adds* GenBank as a lower-priority source; it never overrides a RefSeq match.)
+
+3. **NCBI E-utilities fallback (`--ncbi_fallback`)** — For any organism still unresolved after the local summary lookup, `download_fastas.py` can query NCBI's `esearch` + `esummary` APIs — by accession first, then by taxid — to locate an assembly. This is used by the offline database build; provide `--email` to raise the NCBI rate limit. It is left off inside the pipeline containers by default so runs stay offline-safe; the local taxid match (step 2) is the in-pipeline fallback.
+
+> The `assembly_accession` column is populated automatically when the curated database is (re)built (`add_assembly_column.py`), and is appended as the **last** column so the sheet's other columns keep their positions. Rows with no downloaded assembly are left blank and simply fall through to step 2.
 
 ---
 
@@ -211,8 +236,12 @@ For every genome pulled into the pipeline, TaxTriage needs to resolve the sequen
 | `--reward_factor <float>` | Reward factor in TASS score calculation. |
 | `--disable_auto_weights` | Disable clinically derived best cutoffs. Uses manual or default values instead. |
 | `--ani_threshold <float>` | ANI threshold for strain/species similarity. Default: `0.95` (95%). |
+| `--rep_breadth_min_frac <float>` | Minimum share of a group's total reference length an accession must represent before it may set that group's representative coverage (the per-group **maximum** of covered-bp ÷ reference length). Default: `0.01` (1%). Set to `0` to disable. |
+| `--rep_breadth_min_len <int>` | Absolute minimum accession length (bp) before an accession may set its group's representative coverage. Applied together with `--rep_breadth_min_frac` — an accession qualifies if it clears **either** bar. Default: `50000`. Set to `0` to disable. |
 
 See [TASS Scoring](TASS-Scoring) for a full explanation of how each metric contributes.
+
+> **On the two `rep_breadth_*` parameters.** These guard against scaffold-level draft assemblies, where the reference is thousands of ~1 kb contigs rather than a few chromosomes. Without them, a single read covering one small scaffold sets the coverage for the entire species — inflating both the breadth and minhash terms at once. The defaults comfortably admit any chromosome-level reference; raise them if your panel contains large scaffolds that still act as noise magnets, or set both to `0` to restore the previous behaviour. See [TASS Scoring 11.3](TASS-Scoring#113-size-eligibility-for-the-representative-coverage-maximum).
 
 ---
 

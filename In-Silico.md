@@ -58,6 +58,27 @@ When `--sim_subsample` is set, TaxTriage generates a single **master** synthetic
 | `--sim_subsample_seed`       | `42`           | Integer | RNG seed for reproducible randomized subsampling                                                                                                |
 | `--sim_keep_subsampled_fastq`| `false`        | Boolean | If `false`, only the read-index files + manifest are published; the FASTQs live only in the work dir and can be reconstructed on demand         |
 
+### Natural background dilution series (real reads)
+
+Instead of — or alongside — synthetic reads, you can dilute a **real FASTQ**. Point `--background_reads` (and `--background_reads2` for paired-end) at a background/mock-community sample and it is added to the run as a normal sample: host-filtered, classified, and reference-prepped **once**, then subsampled into the same read-count series using the same knobs (`--sim_subsample_mode`, `--sim_series_counts` / generator, `--sim_series_replicates`, `--sim_subsample_seed`). Every subsample shares the full-depth references (fast path — it tests alignment/scoring sensitivity to depth, not classification).
+
+| Parameter               | Default                        | Type   | Description                                                                                          |
+| ----------------------- | ------------------------------ | ------ | --------------------------------------------------------------------------------------------------- |
+| `--background_reads`    | none                           | Path   | Background FASTQ (R1 / single-end). Providing this enables the natural-background dilution series.   |
+| `--background_reads2`   | none                           | Path   | Background R2 FASTQ for paired-end input; omit for single-end.                                       |
+| `--background_platform` | ILLUMINA if paired, else OXFORD | String | `ILLUMINA` / `OXFORD` / `PACBIO`.                                                                    |
+| `--background_name`     | `background`                   | String | Sample id for the background source (prefix for its subsample dataset ids).                          |
+
+Because a real sample has no known ground truth, the **truth set is the organisms detected at full depth** (the deepest subsample). The suite then measures how much of that full-depth call set each shallower dilution recovers — i.e. precision / recall / F1 vs read depth, and a per-organism limit of detection. The datasets appear in the **In-Silico** report tab as a "Natural background (real reads)" group, and — for paired-end input — counts are expressed in read pairs exactly as for ISS.
+
+```bash
+nextflow run main.nf \
+    --background_reads bg_R1.fastq.gz --background_reads2 bg_R2.fastq.gz \
+    --sim_subsample_mode randomized \
+    --sim_series_counts '100,1000,10000,50000' --sim_series_replicates 3 \
+    --input samplesheet.csv --db /path/to/kraken2_db --outdir results
+```
+
 **How the two request types map to parameters**
 
 - **Consistent spike-in** (each incremental dataset is a superset of the smaller one): `--sim_subsample_mode consistent` with a `--sim_series_counts` list. Reads are the first _n_ of the master in file order, so nesting is exact.
