@@ -221,7 +221,7 @@ The [Taxid Resolution Order](#taxid-resolution-order) above runs **accession →
 | Parameter | Description |
 |---|---|
 | `--pathogens <path>` | Custom pathogen annotation sheet (same format as `assets/pathogen_sheet.csv`). |
-| `--get_pathogens` | Use the pathogen FASTA file for alignment instead of Kraken2 top hits. Default: `FALSE`. |
+| `--get_pathogens` | Use the pathogen FASTA file for alignment in addition to (or instead of if `--skip_kraken2` is used) Kraken2 top hits. Default: `FALSE`. |
 | `--remove_taxids "<ids>"` | Space-separated list of taxids to remove from Kraken2 output. Use `"9606"` to remove human. |
 | `--compress_species` | Collapse all ODR annotations to species level. Default: `FALSE`. |
 | `--show_commensals` | Show commensal organisms in the final report. Default: hidden. |
