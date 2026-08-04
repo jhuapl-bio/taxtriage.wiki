@@ -10,14 +10,25 @@ Complete reference for all TaxTriage parameters, organized by category. Paramete
 |---|---|
 | `--input <samplesheet.csv>` | CSV samplesheet. See [Samplesheet](Samplesheet) for column reference. |
 | `--outdir <path>` | Output directory (will be created if it doesn't exist). |
-| `--fastq_1 <path>` | Path to the primary FASTQ file. Required if `--input` is not provided (single-sample mode). |
-| `--fastq_2 <path>` | Path to the second FASTQ file for paired-end Illumina. Optional. |
+| `--fastq_1 <path\|accession>` | Path to the primary FASTQ file, **or** an SRA/ENA accession (`SRR`/`ERR`/`DRR`, `SRX`, `SRS`/`SAMN`, `SRP`/`PRJNA`) to download automatically. Required if `--input` is not provided (single-sample mode). See [Samplesheet → SRA / ENA Accessions](Samplesheet#sra--ena-accessions). |
+| `--fastq_2 <path>` | Path to the second FASTQ file for paired-end Illumina. Optional. Ignored when `fastq_1` is an accession — paired-end layout is read from the archive. |
 | `--platform [ILLUMINA,OXFORD,PACBIO]` | Sequencing platform. Defaults to `ILLUMINA` if not specified. |
 | `--type <str>` | Sample body site (e.g., `blood`, `stool`). See [Samplesheet → Sample Types](Samplesheet#sample-types). |
 | `--sample <name>` | Sample name for single-sample runs. Defaults to `"sample"`. |
 | `--sequencing_summary <path>` | Path to a Nanopore sequencing summary file for pycoQC plotting. |
 | `--demux` | Required when the samplesheet `fastq_1` column contains a **directory** rather than individual files. |
 | `--meta <path>` | Path to a separate metadata CSV file. See [Samplesheet → Metadata](Samplesheet#metadata-support). |
+
+### SRA / ENA Download
+
+Applies whenever `--fastq_1` or a samplesheet `fastq_1` cell holds an accession.
+
+| Parameter | Description |
+|---|---|
+| `--sra_cache_dir <path>` | Persistent cache for downloaded FASTQs. Defaults to `<outdir>/sra_downloads`. Point at shared storage to reuse downloads across runs and users — a cached run is skipped, not re-downloaded. |
+| `--sra_force_sratools` | Skip the ENA fast path and always fetch with `prefetch` + `fasterq-dump`. Slower; use when ENA's mirror is stale or unreachable. |
+| `--sra_max_size <size>` | Value passed to `prefetch --max-size` (e.g. `50G`). Defaults to `u` (unlimited). |
+| `--ncbi_api_key <key>` | Optional NCBI eutils API key. Raises the rate limit when expanding accessions ENA doesn't know about. |
 
 ---
 

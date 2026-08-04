@@ -6,6 +6,23 @@ This page describes each step in the TaxTriage workflow in execution order — w
 
 ---
 
+## Step −1: SRA / ENA Retrieval (Optional)
+
+**Modules:** `SRA_RESOLVE`, `SRA_FETCH_ENA`, `SRA_FETCH_SRATOOLS`
+**Trigger:** any `fastq_1` value (samplesheet column or `--fastq_1`) that is an accession rather than a path
+
+Runs before everything else, only when accessions are present.
+
+1. `SRA_RESOLVE` batches every accession into one lookup against the ENA Portal API (falling back to NCBI eutils), expanding experiment/sample/project accessions into their child runs and recording each run's FASTQ URLs, md5s, instrument platform and paired-end layout.
+2. `SRA_FETCH_ENA` downloads ENA's pre-split `fastq.gz` files and verifies them against the published md5.
+3. `SRA_FETCH_SRATOOLS` handles runs ENA does not host, via `prefetch` + `fasterq-dump --split-3`.
+
+Downloaded reads enter the pipeline as ordinary samples, so every step below is unchanged. Files are cached under `<outdir>/sra_downloads/` (or `--sra_cache_dir`) and reused on later runs instead of being downloaded again.
+
+See [Samplesheet → SRA / ENA Accessions](Samplesheet#sra--ena-accessions).
+
+---
+
 ## Step 0: Subsampling (Optional)
 
 **Tool:** Khmer Normalization or Seqtk

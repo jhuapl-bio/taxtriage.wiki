@@ -561,7 +561,7 @@ Organisms with very few reads relative to the total are more likely to be false 
 w_{\text{pen}} = 0.35 \times \bigl(1 - \min\!\bigl(1.0,\; \text{cov\_conf} + 0.20 \times \text{mapq\_norm}\bigr)\bigr)
 ```
 
-where $\text{mapq\_norm} = \min(1.0, \text{meanmapq} / 60)$. The additional MapQ bypass term (`0.20 × mapq_norm`) fades the penalty further when reads are high-quality — a high-MAPQ organism with few reads (e.g. a rare pathogen in a sterile-site sample) should not be penalised as harshly as a low-MAPQ scatter hit.
+where `mapq_norm` $= \min(1.0, \text{meanmapq} / 60)$. The additional MapQ bypass term (`0.20 × mapq_norm`) fades the penalty further when reads are high-quality — a high-MAPQ organism with few reads (e.g. a rare pathogen in a sterile-site sample) should not be penalised as harshly as a low-MAPQ scatter hit.
 
 ```math
 \text{minhash\_confidence} \mathrel{*}= \big(1 - w_{\text{pen}}\big) + \big(w_{\text{pen}} \times \text{rpm\_weight}\big)
@@ -617,9 +617,9 @@ The member with the highest RPM in the group is **boosted toward its coverage-ga
 \text{adjusted} = \min(\text{minhash\_confidence},\; \text{raw\_minhash} + \text{boost})
 ```
 
-Where $\text{rpm\_share} = \text{rpm}_{\text{this}} / \sum_{\text{group}} \text{rpm}$.
+Where `rpm_share` $= \text{rpm}_{\text{this}} / \sum_{\text{group}} \text{rpm}$.
 
-**Example:** O104:H4 has 60% of group RPM, $\text{raw\_minhash} = 0.90$, $\text{minhash\_confidence} = 0.95$:
+**Example:** O104:H4 has 60% of group RPM, `raw_minhash` = 0.90, `minhash_confidence` = 0.95:
 
 ```
 gap     = 0.95 − 0.90 = 0.05

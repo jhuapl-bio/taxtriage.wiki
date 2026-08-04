@@ -26,14 +26,59 @@ shortreads,ILLUMINA,examples/data/iss_reads_R1.fastq.gz,examples/data/iss_reads_
 |---|---|---|
 | `sample` | **MANDATORY** | Unique sample name. If the same name appears on multiple rows, those reads are concatenated before processing. Spaces are converted to `_`. |
 | `platform` | **MANDATORY** | Sequencing platform: `ILLUMINA`, `OXFORD`, or `PACBIO`. Defaults to `ILLUMINA` if blank. Other platforms may work as a proxy but are not officially supported. |
-| `fastq_1` | **MANDATORY** | Path to the primary input file. Accepts gzipped or uncompressed FASTQ (`.fastq.gz`, `.fq.gz`, `.fastq`, `.fq`) **or** FASTA (`.fa`, `.fasta`, `.fna`, `.fa.gz`, `.fasta.gz`, `.fna.gz`). May also be a directory of FASTQ files (ONT demux mode). See [FASTA Input](#fasta-input) and [Multi-File Input](#multi-file-input) for extended options. |
-| `fastq_2` | OPTIONAL | Path to the second FASTQ file for paired-end Illumina reads. Must be gzipped. Ignored when `fastq_1` is FASTA or contains multiple files. |
+| `fastq_1` | **MANDATORY** | Path to the primary input file. Accepts gzipped or uncompressed FASTQ (`.fastq.gz`, `.fq.gz`, `.fastq`, `.fq`) **or** FASTA (`.fa`, `.fasta`, `.fna`, `.fa.gz`, `.fasta.gz`, `.fna.gz`). May also be a directory of FASTQ files (ONT demux mode), **or an SRA/ENA accession** to download automatically. See [SRA / ENA Accessions](#sra--ena-accessions), [FASTA Input](#fasta-input) and [Multi-File Input](#multi-file-input) for extended options. |
+| `fastq_2` | OPTIONAL | Path to the second FASTQ file for paired-end Illumina reads. Must be gzipped. Ignored when `fastq_1` is FASTA, contains multiple files, or is an accession. |
 | `sequencing_summary` | OPTIONAL | Path to a Nanopore sequencing summary file — enables pycoQC plots. |
 | `trim` | OPTIONAL | `TRUE` or `FALSE` — whether to run adapter trimming on this sample. |
 | `type` | OPTIONAL (Recommended) | Sample body site (e.g., `blood`, `stool`). Used for HMP-based filtering and pathogen annotation. See [Sample Types](#sample-types) below. |
 | `minimap2_preset` | OPTIONAL | Override the minimap2 alignment preset for this sample. See [minimap2 Presets](#minimap2-presets) below. |
 | `positive` | OPTIONAL | Name of the positive control sample (matching `sample` column) to compare against. |
 | `negative` | OPTIONAL | Name of the negative control sample to compare against. |
+
+---
+
+## SRA / ENA Accessions
+
+Instead of a file path, `fastq_1` may hold a public sequence archive accession. TaxTriage resolves it, downloads the reads, and feeds them into the pipeline exactly as if you had supplied local FASTQs. `fastq_2` is not used — whether a run is paired-end is read from the archive, not guessed.
+
+```
+sample,platform,fastq_1,fastq_2,sequencing_summary,trim,type
+covid_run,,SRR13191702,,,FALSE,nasal
+ont_survey,,ERR1160846,,,FALSE,stool
+whole_project,,PRJNA681875,,,FALSE,stool
+```
+
+### Accepted accession types
+
+| Level | Prefixes | Result |
+|---|---|---|
+| Run | `SRR`, `ERR`, `DRR` | One sample, keeping the name in the `sample` column |
+| Experiment | `SRX`, `ERX`, `DRX` | One sample per child run |
+| Sample | `SRS`, `ERS`, `DRS`, `SAMN`, `SAMEA`, `SAMD` | One sample per child run |
+| Study / project | `SRP`, `ERP`, `DRP`, `PRJNA`, `PRJEB`, `PRJDB` | One sample per child run |
+
+When an accession expands to more than one run, each resulting sample is named `<sample>_<run_accession>` (e.g. `whole_project_SRR13191701`) so names stay unique and traceable. Every other column on that row — `trim`, `type`, `positive`/`negative`, `minimap2_preset`, metadata columns — is inherited by all of its runs.
+
+### Paired-end detection
+
+Nothing needs to be declared. The pipeline reads ENA's file listing for the run: two `_1`/`_2` FASTQs means paired-end, one file means single-end. This is checked against the actual files rather than the submitter's declared `library_layout`, so a run that claims to be `PAIRED` but only ships one FASTQ is correctly treated as single-end. On the sra-tools path the same conclusion comes from what `fasterq-dump --split-3` writes out.
+
+### Platform
+
+Leave `platform` blank and the instrument platform reported by the archive is used — `ILLUMINA`, `OXFORD` (Oxford Nanopore) or `PACBIO` — which in turn drives the default minimap2 preset. Filling in the `platform` column overrides that.
+
+### How the download works
+
+1. **ENA first.** ENA mirrors most of SRA as ready-made `fastq.gz`, already split into `_1`/`_2`. These are downloaded directly and verified against ENA's md5 — no `.sra` archive, no conversion step.
+2. **sra-tools fallback.** If ENA has no files for the run (very recent submissions, unmirrored runs), the accession is expanded via NCBI eutils and fetched with `prefetch` + `fasterq-dump`. Force this path for everything with `--sra_force_sratools`.
+
+### Caching
+
+Downloads are written to `<outdir>/sra_downloads/<run_accession>/` and are **skipped entirely** on any later run where they already exist — both with `-resume` and on a fresh run. Set `--sra_cache_dir /shared/sra` to place the cache on shared storage so an accession is only ever downloaded once across projects or users.
+
+> ℹ️ A file that happens to be *named* like an accession (e.g. `SRR13191702.fastq.gz`) is still treated as a local path. Only bare accessions — no dots, no slashes — trigger a download.
+
+> ⚠️ **Controls and multi-run accessions.** The `positive`/`negative` columns match on final sample names. If a control is itself given as a project/experiment accession, its samples get the `_<run_accession>` suffix, so point the control columns at the suffixed name (or use a run accession for controls so the name stays exactly what you wrote).
 
 ---
 
@@ -265,10 +310,22 @@ nextflow run main.nf \
 
 The pipeline will create a temporary samplesheet internally.
 
+`--fastq_1` also accepts an accession, in which case the reads are downloaded first:
+
+```bash
+nextflow run main.nf \
+  -profile docker -resume \
+  --fastq_1 SRR13191702 \
+  --type nasal \
+  --outdir results
+```
+
+Paired-end layout and platform come from the archive, so neither `--fastq_2` nor `--platform` is needed. If `--sample` is omitted the accession itself is used as the sample name. A project accession here fans out into one sample per run, same as in a samplesheet.
+
 | Parameter | Required | Description |
 |---|---|---|
-| `--fastq_1` | Yes | Path to primary input file (FASTQ or FASTA) |
-| `--fastq_2` | No | Path to second FASTQ (paired-end) |
+| `--fastq_1` | Yes | Path to primary input file (FASTQ or FASTA), or an SRA/ENA accession |
+| `--fastq_2` | No | Path to second FASTQ (paired-end). Ignored for accessions |
 | `--sample` | No | Sample name (defaults to FASTQ basename) |
 | `--type` | No | Sample type (e.g., `blood`) |
 | `--platform` | No | Platform (defaults to `ILLUMINA`) |
