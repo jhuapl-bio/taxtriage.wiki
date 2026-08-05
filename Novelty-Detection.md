@@ -1,10 +1,10 @@
 # Novelty Detection (Reference-Free / Open-Set)
 
-TaxTriage's closed-set core scores organisms against the references you pull into the run (see [TASS Scoring](TASS-Scoring)). But a sample almost always contains reads that align to **no** reference — because the right genome was never in the panel, or because the organism is genuinely divergent. The **novelty branch** characterises that residual: it tells you *how much* of the sample is unexplained and *what taxa* a reference-free translated search can still place, down to the genus-or-higher level.
+TaxTriage's closed-set core scores organisms against the references you pull into the run (see [TASS Scoring](TASS-Scoring)). But a sample almost always contains reads that align to **no** reference, either because the right genome was never in the panel or because the organism is too divergent to match one. The reads left over after alignment are called the **residual**, and the **novelty branch** characterises it. It tells you *how much* of the sample is unexplained and *what taxa* a reference-free translated search can still place, down to the genus-or-higher level.
 
-This is exactly the situation in a limited-reference or mock run — for example aligning only against EBV genomes while the sample contains many other genera. The closed-set table will be nearly empty, but the novelty branch (backed by a broad database such as Kalamari) recovers the higher-rank signal.
+This is exactly the situation in a limited-reference or mock run, for example when you align only against EBV genomes but the sample contains many other genera. The closed-set table will be nearly empty, but the novelty branch (backed by a broad database such as Kalamari) recovers the higher-rank signal.
 
-> Enable it by choosing a backend: `--novelty mmseqs2`, `--novelty kaiju`, or `--novelty bracken` (default `false` = off). It never changes the TASS scores themselves — it is an additive, complementary view.
+> Enable it by choosing a backend: `--novelty mmseqs2`, `--novelty kaiju`, or `--novelty bracken` (default `false` = off). It never changes the TASS scores themselves; it is an additional, complementary view.
 
 ---
 
@@ -12,9 +12,9 @@ This is exactly the situation in a limited-reference or mock run — for example
 
 ![Novelty branch flow](images/svgs/novelty_flow.svg)
 
-The branch is **assembly-first with a pluggable backend** (`subworkflows/local/novelty.nf`). It classifies the **de novo assembly built from all post-QC reads** — the same contigs handed to the annotation branch — rather than only the unmapped residual, so the search can report organisms that *did* align to a pulled reference (e.g. targeted Ebola) alongside anything novel. By default a Pyrodigal ORF-prediction step runs first and the backends classify the **predicted genes** (see [Gene mode](#gene-mode-default-on)); pass `--disable_gene` to classify the whole contigs directly instead.
+The branch is **assembly-first with a pluggable backend** (`subworkflows/local/novelty.nf`). It classifies the **de novo assembly built from all post-QC reads**, which is the same set of contigs handed to the annotation branch, rather than only the unmapped residual. This means the search can report organisms that *did* align to a pulled reference (e.g. targeted Ebola) alongside anything novel. By default a Pyrodigal ORF-prediction step runs first and the backends classify the **predicted genes** (see [Gene mode](#gene-mode-default-on)); pass `--disable_gene` to classify the whole contigs directly instead.
 
-1. **Account for the reads.** `EXTRACT_UNMAPPED` computes the per-sample denominators the score needs — total, reference-aligned, reference-unaligned, and kraken2-classified counts. (It does not extract a read stream for taxonomy; the assembly is the query.)
+1. **Account for the reads.** `EXTRACT_UNMAPPED` computes the per-sample denominators the score needs: total, reference-aligned, reference-unaligned, and kraken2-classified counts. (It does not extract a read stream for taxonomy; the assembly is the query.)
 2. **Pick the query.** By default Pyrodigal-predicted genes from the de novo contigs are the query. With `--disable_gene`, the whole contigs are used instead. With `--microbert`, the shared MicrobeRT cluster representatives are used. Either way the query is nucleotide FASTA, so the same backends apply.
 3. **Classify with the chosen backend** (see [Backends](#backends) below). Each backend emits the same contract: a per-query (or count-weighted) LCA table, an optional best-hit table with % identity, and a kraken-style report.
 4. **Score and shortlist.** `bin/novelty_score.py` turns the backend output into a **per-sample summary** (a novelty score, a flag, and a read-accounting breakdown) and a **candidate list** (the genus-or-higher taxa with enough support to report). It reads `params.novelty` to know whether the LCA carries a count column (bracken) or one row per query (kaiju / mmseqs2).
@@ -27,11 +27,11 @@ Choose with `--novelty` and point `--novelty_db` at the matching database. All t
 
 | `--novelty` | Tool & method | `--novelty_db` accepts | DB cache |
 |---|---|---|---|
-| `mmseqs2` | `MMSEQS_TAXONOMY` — translated-search LCA (MMseqs extracts ORFs from the contigs internally). | MMseqs seqTaxDB **name** (e.g. `Kalamari`, `UniProtKB`) or a local seqTaxDB directory. | `--novelty_db_cache` (default `dbs/mmseqs`) |
-| `kaiju` | `KAIJU` — protein-level translated search (self-translates the contigs). Run mode is `greedy` or `mem` via `--novelty_kaiju_mode`. | A kaiju index **alias** (`test`, `viruses`/`viral`, `nr`, `nr_euk`, `refseq`, `refseq_nr`, `refseq_ref`, `progenomes`, `fungi`, `plasmids`, `rvdb`), an exact `*.tgz`, a URL, or a local dir. | `--novelty_kaiju_db_cache` (default `dbs/kaiju`) |
-| `bracken` | `KRAKEN2_NOVELTY` → `BRACKEN` — kraken2 over the contigs, then bracken re-estimates count-weighted abundance. | A kraken2/bracken index **alias** (`standard`/`standard_8gb`/`standard_16gb`, `viral`, `minusb`, `pluspf[_8gb\|_16gb]`, `pluspfp[_8gb\|_16gb]`, `core_nt`, `gtdb`, `eupathdb`, `ncbi_reference`; `k2_` prefix optional), an exact `*.tar.gz`, a URL, or a local dir. | `--novelty_kraken2_db_cache` (default `dbs/kraken2`) |
+| `mmseqs2` | `MMSEQS_TAXONOMY`, a translated-search LCA (MMseqs extracts ORFs from the contigs internally). | MMseqs seqTaxDB **name** (e.g. `Kalamari`, `UniProtKB`) or a local seqTaxDB directory. | `--novelty_db_cache` (default `dbs/mmseqs`) |
+| `kaiju` | `KAIJU`, a protein-level translated search (self-translates the contigs). Run mode is `greedy` or `mem` via `--novelty_kaiju_mode`. | A kaiju index **alias** (`test`, `viruses`/`viral`, `nr`, `nr_euk`, `refseq`, `refseq_nr`, `refseq_ref`, `progenomes`, `fungi`, `plasmids`, `rvdb`), an exact `*.tgz`, a URL, or a local dir. | `--novelty_kaiju_db_cache` (default `dbs/kaiju`) |
+| `bracken` | `KRAKEN2_NOVELTY` → `BRACKEN`, meaning kraken2 over the contigs, then bracken re-estimates count-weighted abundance. | A kraken2/bracken index **alias** (`standard`/`standard_8gb`/`standard_16gb`, `viral`, `minusb`, `pluspf[_8gb\|_16gb]`, `pluspfp[_8gb\|_16gb]`, `core_nt`, `gtdb`, `eupathdb`, `ncbi_reference`; `k2_` prefix optional), an exact `*.tar.gz`, a URL, or a local dir. | `--novelty_kraken2_db_cache` (default `dbs/kraken2`) |
 
-Aliases are auto-downloaded from the configured buckets (`--novelty_kaiju_db_baseurl`, `--novelty_kraken2_db_baseurl`) into the per-backend `storeDir` cache so they persist and are reused across runs. The kaiju `test` alias is a tiny git-LFS-hosted index for CI / `-profile test` — it is *not* cached to `dbs/` but lives in `work/` like any other test download. The bracken backend additionally honours `--novelty_bracken_readlen` (default `100`, the kmer-distribution read length) and `--novelty_bracken_level` (default `S` = species).
+Aliases are auto-downloaded from the configured buckets (`--novelty_kaiju_db_baseurl`, `--novelty_kraken2_db_baseurl`) into the per-backend `storeDir` cache so they persist and are reused across runs. The kaiju `test` alias is a tiny git-LFS-hosted index for CI and `-profile test`. It is *not* cached to `dbs/`; it lives in `work/` like any other test download. The bracken backend additionally honours `--novelty_bracken_readlen` (default `100`, the kmer-distribution read length) and `--novelty_bracken_level` (default `S` = species).
 
 #### Kaiju run mode (`--novelty_kaiju_mode`)
 
@@ -39,16 +39,16 @@ Kaiju can be run two ways, and the choice changes how divergent or conserved con
 
 | Mode | Kaiju flags | Behaviour |
 |---|---|---|
-| `greedy` *(default)* | `-a greedy -e 5` | Allows up to 5 substitutions and picks a nearest-neighbour match even on **divergent** contigs. More sensitive — better at placing genuinely novel sequence — at the cost of occasional over-reach. |
+| `greedy` *(default)* | `-a greedy -e 5` | Allows up to 5 substitutions and picks a nearest-neighbour match even on **divergent** contigs. More sensitive, and better at placing genuinely novel sequence, at the cost of occasional over-reach. |
 | `mem` | `-a mem` | Exact maximum-exact-matches only (no `-e`). Avoids long **conserved** contigs collapsing to a coarse genus-level LCA on tied protein matches. More conservative/precise. |
 
 If a run reports surprisingly coarse (genus-only) calls on contigs you expect to resolve to species, try `--novelty_kaiju_mode mem`; if novel contigs are going dark, `greedy` is the more sensitive choice.
 
 #### Gene mode (default on)
 
-By default Pyrodigal predicts ORFs on the contigs first and the predicted nucleotide CDS (`.fna`) become the per-query unit for every backend. One near-complete genome contig then contributes **several LCA rows** (one per gene) instead of one — closer to a per-gene BLAST view, and friendlier to the count-based novelty score because it produces more, finer-grained counts. Pass `--disable_gene` to skip Pyrodigal and feed the **whole contigs** directly (one query per contig), trading granularity for a little less runtime. The summary TSV records which mode produced the row in its `gene_mode` column (`1` = genes, the default; `0` = contigs), and the interactive report's Novelty tab labels its count unit accordingly — **"genes"/"seqs"** by default, **"contigs"/"ctgs"** under `--disable_gene` (and always **"reads"** for the bracken backend).
+By default Pyrodigal predicts ORFs on the contigs first and the predicted nucleotide CDS (`.fna`) become the per-query unit for every backend. One near-complete genome contig then contributes **several LCA rows** (one per gene) instead of one. That is closer to a per-gene BLAST view, and it suits the count-based novelty score better because it produces more, finer-grained counts. Pass `--disable_gene` to skip Pyrodigal and feed the **whole contigs** directly (one query per contig), trading granularity for a little less runtime. The summary TSV records which mode produced the row in its `gene_mode` column (`1` = genes, the default; `0` = contigs), and the interactive report's Novelty tab labels its count unit accordingly: **"genes"/"seqs"** by default, **"contigs"/"ctgs"** under `--disable_gene` (and always **"reads"** for the bracken backend).
 
-> Negative controls are skipped by the novelty branch — a flagged control is a process signal, not a sample call.
+> Negative controls are skipped by the novelty branch, because a flagged control is a process signal rather than a call about a sample.
 
 > **VF/AMR for unaligned samples.** When `--annotate` is also set, samples that assembled contigs but aligned no reference now carry their VF/AMR annotation into the Summary and VF/AMR views (not just the Novelty tab). See [Detection Rescue → Annotation of unaligned samples](Detection-Rescue#annotation-of-unaligned-samples).
 
@@ -58,8 +58,8 @@ The summary score is a weighted sum of three z-scored signals (weights set by `-
 
 | Signal | Meaning |
 |---|---|
-| `dark_fraction` | Reads explained by **nothing** — not kraken2-classified, not reference-aligned, not MMseqs-placed. The core "unknown" mass. |
-| `highrank_only_fraction` | Reads MMseqs could place, but only at **genus or higher** (no species call) — the hallmark of a divergent or missing-reference organism. |
+| `dark_fraction` | Reads explained by **nothing**: not kraken2-classified, not reference-aligned, not MMseqs-placed. The core "unknown" mass. |
+| `highrank_only_fraction` | Reads MMseqs could place, but only at **genus or higher** (no species call). This is the hallmark of a divergent or missing-reference organism. |
 | `lowident_tail_mass` | Fraction of best hits below the amino-acid identity cutoff (`--novelty_idnt_cut`, default 50%). |
 
 A sample is **flagged** when the score crosses `--novelty_flag_z` (default 2.0, i.e. ~2σ above the run baseline).
@@ -68,7 +68,7 @@ A sample is **flagged** when the score crosses `--novelty_flag_z` (default 2.0, 
 
 ## Candidate Taxa: the Depth-Scaled Threshold
 
-A genus+ taxon is only listed as a candidate if its hit count clears a cutoff. Originally this was a **fixed count of 10**, which silently erased every candidate for shallow or long-read samples — the residual ORF counts are small, so the strongest genus might only hold a handful of hits.
+A genus+ taxon is only listed as a candidate if its hit count clears a cutoff. Originally this was a **fixed count of 10**, which silently erased every candidate for shallow or long-read samples. In those samples the residual ORF counts are small, so even the strongest genus might hold only a handful of hits.
 
 The cutoff now **scales with the placeable-hit pool**:
 
@@ -76,13 +76,13 @@ The cutoff now **scales with the placeable-hit pool**:
 effective cutoff = max( min_reads floor,  ceil( min_cand_frac × placeable_hits ) )
 ```
 
-with `min_reads = 2` (the top-level `--novelty_min_reads`) and `min_cand_frac = 0.002` by default. The denominator is the number of genus+ (placeable) hits in that sample — **not** total reads — because candidate counts are in ORF/contig units, not raw reads. Setting `--novelty_min_reads 1` surfaces single-contig hits (useful for deep dilutions that assemble to ~1 viral contig) and also **disables** the depth-scaled cutoff entirely.
+with `min_reads = 2` (the top-level `--novelty_min_reads`) and `min_cand_frac = 0.002` by default. The denominator is the number of genus+ (placeable) hits in that sample, **not** total reads, because candidate counts are in ORF/contig units rather than raw reads. Setting `--novelty_min_reads 1` surfaces single-contig hits (useful for deep dilutions that assemble to ~1 viral contig) and also **disables** the depth-scaled cutoff entirely.
 
 ![Depth-scaled candidate threshold](images/svgs/novelty_depth_threshold.svg)
 
-The effect: a deep 117k-read Illumina sample keeps an effective cutoff of ~12 (about the same strictness as the old default at that depth), while a 3k-read long-read mock — whose top genus holds only 5 ORFs — drops to a cutoff of 2 and surfaces its candidates instead of an empty table.
+The effect: a deep 117k-read Illumina sample keeps an effective cutoff of ~12 (about the same strictness as the old default at that depth), while a 3k-read long-read mock, whose top genus holds only 5 ORFs, drops to a cutoff of 2 and shows its candidates instead of an empty table.
 
-> **Long reads are not the cause of an empty candidate table — low residual depth is.** A small ONT/PacBio sample and a small Illumina sample behave identically here; what matters is how many ORFs the residual produced.
+> **Long reads are not the cause of an empty candidate table. Low residual depth is.** A small ONT/PacBio sample and a small Illumina sample behave identically here; what matters is how many ORFs the residual produced.
 
 Each candidate row carries:
 
@@ -90,7 +90,7 @@ Each candidate row carries:
 |---|---|
 | `reads` | Hit count at this taxon (ORF/contig units). |
 | `frac_of_sample` | Share of total sample reads (small for ORF-level counting; kept for continuity). |
-| `frac_of_highrank` | Share of all placeable genus+ hits — the honest "how dominant is this genus among what MMseqs placed" number the comparison views key on. |
+| `frac_of_highrank` | Share of all placeable genus+ hits. This is the honest "how dominant is this genus among what MMseqs placed" number that the comparison views key on. |
 
 ### Domain vs. superkingdom
 
@@ -106,7 +106,7 @@ The [Interactive Report](Interactive-Report) gains a **Novelty** tab (visible wh
 
 One row per sample with the score, the flag, and inline bars for `dark_fraction`, `highrank_only_fraction`, and the identity tail. Flagged samples are highlighted.
 
-### 2. Method coverage — "where every read landed"
+### 2. Method coverage: "where every read landed"
 
 A per-sample stacked bar that accounts for the whole sample across five **disjoint** buckets that sum to 100%:
 
@@ -114,10 +114,10 @@ A per-sample stacked bar that accounts for the whole sample across five **disjoi
 
 | Bucket | Colour | Meaning |
 |---|---|---|
-| Aligned to reference (TASS) | blue | Reads that mapped to a pulled reference — the closed-set TASS basis. |
+| Aligned to reference (TASS) | blue | Reads that mapped to a pulled reference. This is the closed-set TASS basis. |
 | Kraken2-classified only | grey | Classified by kraken2 but not aligned and not MMseqs-placed (known taxon, no reference in the run). |
 | MMseqs → species | green | Residual reads/ORFs placed at species-or-finer. |
-| MMseqs → genus+ (rescued) | orange | Residual placed only above species — the rescue bucket the candidate table lists. |
+| MMseqs → genus+ (rescued) | orange | Residual placed only above species. This is the rescue bucket the candidate table lists. |
 | Dark matter | near-black | Explained by nothing. |
 
 This is the direct answer to "what fraction was **hit** by alignment/TASS vs. what was **rescued** by MMseqs vs. what stayed dark." All samples render together so you can compare, e.g., an Illumina run against a Nanopore run side by side. Hover any segment for its exact percentage and read count.
@@ -130,9 +130,9 @@ A genus-by-genus cross-check joining the closed-set TASS rollup with the MMseqs 
 
 Each genus is tagged by where the evidence comes from:
 
-- **Both** — aligned to a reference *and* placed by MMseqs.
-- **Aligned only** — a reference hit, but MMseqs placed nothing there.
-- **Rescued (mmseqs)** — MMseqs found it but the reference set never aligned it. This is the limited-reference / mock case made explicit: e.g. *Monkeypox* at TASS 86 with 74% coverage on the left, versus its MMseqs placement share on the right.
+- **Both**: aligned to a reference *and* placed by MMseqs.
+- **Aligned only**: a reference hit, but MMseqs placed nothing there.
+- **Rescued (mmseqs)**: MMseqs found it but the reference set never aligned it. This is the limited-reference / mock case made explicit: e.g. *Monkeypox* at TASS 86 with 74% coverage on the left, versus its MMseqs placement share on the right.
 
 Sparkbars and hover tooltips appear throughout. A toggle in the tab switches between **Method coverage** and **Genus: TASS vs MMseqs**.
 
@@ -142,7 +142,7 @@ Sparkbars and hover tooltips appear throughout. A toggle in the tab switches bet
 
 Whichever backend you pick, scoring is identical, so the artifacts read the same way. The two per-sample TSVs are the source of truth; the report just visualises them.
 
-### `novelty/<sample>.novelty.summary.tsv` — one row per sample
+### `novelty/<sample>.novelty.summary.tsv`: one row per sample
 
 | Column | How to read it |
 |---|---|
@@ -160,11 +160,11 @@ Whichever backend you pick, scoring is identical, so the artifacts read the same
 | `mmseqs_assigned_species`, `mmseqs_assigned_highrank` | Of the placed count, how many resolved to species vs. genus+ only. |
 | `ref_aligned_frac`, `k2_frac`, `mmseqs_frac` | The same as fractions of `total_reads`. |
 
-A useful first read: **a high `novelty_flag` with a high `highrank_only_fraction` and a populated candidate table = a real organism the reference panel missed.** A high flag driven mostly by `dark_fraction` with an empty candidate table = unplaceable dark matter (or simply too little residual depth — see Troubleshooting).
+A useful first read: **a high `novelty_flag` with a high `highrank_only_fraction` and a populated candidate table = a real organism the reference panel missed.** A high flag driven mostly by `dark_fraction` with an empty candidate table = unplaceable dark matter, or simply too little residual depth (see Troubleshooting).
 
-### `novelty/<sample>.novelty.candidates.tsv` — the genus+ shortlist
+### `novelty/<sample>.novelty.candidates.tsv`: the genus+ shortlist
 
-The taxa that cleared the candidate gate, each carrying `reads` (hit count in ORF/contig units), `frac_of_sample`, and `frac_of_highrank` (share of all placeable genus+ hits — the column the comparison views key on). For kaiju and mmseqs2 a "read" here is one contig/gene query; for bracken it is a bracken-estimated read count. Counts are small by nature (a residual rarely assembles many contigs), so judge dominance by `frac_of_highrank`, not raw `reads`.
+The taxa that cleared the candidate gate, each carrying `reads` (hit count in ORF/contig units), `frac_of_sample`, and `frac_of_highrank` (share of all placeable genus+ hits, which is the column the comparison views key on). For kaiju and mmseqs2 a "read" here is one contig/gene query; for bracken it is a bracken-estimated read count. Counts are small by nature (a residual rarely assembles many contigs), so judge dominance by `frac_of_highrank`, not raw `reads`.
 
 > **Backend differences worth knowing.** `mmseqs2` reports an amino-acid `pident` per best hit, so `lowident_tail_mass` and `--novelty_idnt_cut` are most meaningful there. `kaiju` emits one LCA row per query (no count column); its resolution depends on `--novelty_kaiju_mode`. `bracken` carries a real count column and re-estimates abundance, so its candidate counts are read-weighted rather than one-per-contig.
 
@@ -190,7 +190,7 @@ See [CLI Parameters → Novelty Detection](CLI-Parameters#novelty-detection-refe
 |---|---|---|
 | `--novelty` | `false` | Master switch **and** backend selector: `mmseqs2`, `kaiju`, or `bracken`. |
 | `--disable_gene` | `false` | Skip the default Pyrodigal step and classify the whole contigs instead of predicted genes. See [Gene mode](#gene-mode-default-on). |
-| `--novelty_db` | `Kalamari` | Database for the chosen backend — a name/alias (auto-downloaded) or a local path. See the [Backends](#backends) table for what each accepts. |
+| `--novelty_db` | `Kalamari` | Database for the chosen backend, given as a name/alias (auto-downloaded) or a local path. See the [Backends](#backends) table for what each accepts. |
 | `--novelty_db_cache` | `dbs/mmseqs` | `storeDir` cache for the mmseqs2 download. |
 | `--novelty_kaiju_db_cache` | `dbs/kaiju` | `storeDir` cache for the kaiju download. |
 | `--novelty_kraken2_db_cache` | `dbs/kraken2` | `storeDir` cache for the bracken/kraken2 download. |
@@ -226,15 +226,15 @@ nextflow run main.nf -profile test,docker -resume \
   --annotate
 ```
 
-Aligning only against EBV means the closed-set table is sparse, while the novelty branch recovers the higher-rank genera present in the sample — the scenario the Method-coverage and Genus comparison views were designed to make legible. Swap `--novelty kaiju` for `mmseqs2` or `bracken` (with a matching `--novelty_db`) to change backend.
+Aligning only against EBV means the closed-set table is sparse, while the novelty branch recovers the higher-rank genera present in the sample. This is exactly the scenario the Method-coverage and Genus comparison views were designed to make legible. Swap `--novelty kaiju` for `mmseqs2` or `bracken` (with a matching `--novelty_db`) to change backend.
 
 ---
 
 ## Troubleshooting
 
-**A sample is flagged as novel but its candidate table is empty.** It is below the depth where any genus clears the candidate cutoff. Confirm by checking `novelty/<sample>/<sample>.novelty_lca.tsv` — if it has genus+ rows but the candidate TSV is header-only, the residual is simply too shallow. The depth-scaled cutoff mitigates this; for very small residuals you can lower `--min-cand-frac` / `--min-reads` via the module args.
+**A sample is flagged as novel but its candidate table is empty.** It is below the depth where any genus clears the candidate cutoff. Confirm by checking `novelty/<sample>/<sample>.novelty_lca.tsv`: if it has genus+ rows but the candidate TSV is header-only, the residual is simply too shallow. The depth-scaled cutoff mitigates this; for very small residuals you can lower `--min-cand-frac` / `--min-reads` via the module args.
 
-**The Novelty tab is blank on click.** The report draws each tab lazily. If you ever see an empty pane, hard-refresh the page (`Cmd/Ctrl+Shift+R`) — `file://` pages can cache an older copy. Any genuine render error now prints a red message in the pane rather than leaving it silently empty.
+**The Novelty tab is blank on click.** The report draws each tab lazily. If you ever see an empty pane, hard-refresh the page (`Cmd/Ctrl+Shift+R`), because `file://` pages can cache an older copy. Any genuine render error now prints a red message in the pane rather than leaving it silently empty.
 
 ---
 

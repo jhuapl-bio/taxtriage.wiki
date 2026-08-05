@@ -80,7 +80,7 @@ The result is clipped to [0, 1] to handle any out-of-range values.
 
 ### 3.1 What This Stage Does
 
-Closely related organisms (e.g., _E. coli_ vs _Shigella_) share large regions of their genomes. This means reads from one organism can legitimately align to the other — a problem called **cross-mapping**. Cross-mapping inflates the apparent confidence for organisms that aren't really there.
+Closely related organisms (e.g., _E. coli_ vs _Shigella_) share large regions of their genomes. This means reads from one organism can legitimately align to the other. This is called **cross-mapping**, and it inflates the apparent confidence for organisms that aren't really there.
 
 This step finds those shared regions and removes a proportional share of ambiguous reads before scoring.
 
@@ -122,10 +122,10 @@ Any pair of regions from _different_ references with Jaccard similarity ≥ `min
 
 `build_conflict_groups()` builds a network (graph) of similar regions:
 
-- **Nodes** are genomic regions `(ref, start, end)` — each node represents one stretch of one organism's genome.
+- **Nodes** are genomic regions `(ref, start, end)`. Each node represents one stretch of one organism's genome.
 - **Edges** connect regions from different organisms that look too similar (Jaccard similarity ≥ threshold). **Jaccard similarity** is a simple measure of overlap: it counts how many k-mers two regions share divided by the total unique k-mers between them. A value of 1.0 means identical; 0.0 means nothing in common.
 
-Connected components (found via BFS — breadth-first search) define **conflict groups** clusters of regions across multiple organisms that share significant k-mer content and therefore could cause reads to be ambiguously assigned.
+Connected components (found with a breadth-first search, or BFS) define **conflict groups**: clusters of regions across multiple organisms that share enough k-mer content that reads could be assigned to the wrong member.
 
 ### 3.6 Best-Alignment Read Removal
 
@@ -160,7 +160,7 @@ Where:
 - $N_{\text{contig}}$, $N_{\text{alt}}$ — pre-removal read counts for the respective references (minimum 1 to avoid log(0))
 - $\log_2(N_{\text{contig}} / N_{\text{alt}})$ — the log-ratio of read counts. This is positive when our reference has more reads than the competitor (reward) and negative when it has fewer (penalty)
 
-**Worked example — O104:H4 vs Shigella:** Suppose O104:H4 has 80,000 reads and a Shigella contig has 5,000, and they share a window with $J_{\max} = 0.95$:
+**Worked example, O104:H4 vs Shigella:** Suppose O104:H4 has 80,000 reads and a Shigella contig has 5,000, and they share a window with $J_{\max} = 0.95$:
 
 ```
 ani_dominance  = 0.95 × log₂(80000 / 5000)
@@ -223,7 +223,7 @@ Where $N_{\text{pre}}$ and $N_{\text{post}}$ are read counts before and after re
 
 ### 3.8 Shared-Window Mode (`--compare_references`)
 
-When `--compare_references` is passed to `match_paths.py`, an alternative — and more thorough — conflict detection approach is used. Rather than sketching merged bedgraph regions, the pipeline tiles fixed-size windows across every reference FASTA and compares them directly to find shared sequence.
+When `--compare_references` is passed to `match_paths.py`, an alternative and more thorough conflict detection approach is used. Rather than sketching merged bedgraph regions, the pipeline tiles fixed-size windows across every reference FASTA and compares them directly to find shared sequence.
 
 #### How it works
 
@@ -235,7 +235,7 @@ When `--compare_references` is passed to `match_paths.py`, an alternative — an
 
 `report_shared_windows_across_fastas()` is optimised to minimise inter-process communication overhead at scale:
 
-- **Worker initializer** — Target window hash-sets are sent to each worker process _once_ via the pool initializer (`_init_search_worker`). They are deserialized and stored in a module-level dict (`_SEARCH_WORKER_TARGETS`), keyed by FASTA label. Subsequent job submissions carry only the query chunk — no per-job target pickling.
+- **Worker initializer** — Target window hash-sets are sent to each worker process _once_ via the pool initializer (`_init_search_worker`). They are deserialized and stored in a module-level dict (`_SEARCH_WORKER_TARGETS`), keyed by FASTA label. Subsequent job submissions carry only the query chunk, so the targets are never pickled again on a per-job basis.
 - **Frozenset Jaccard** — Similarity is computed with Python's native `frozenset &` intersection (C-level), not via `MinHash` objects. This avoids Python-object construction overhead on every comparison: $J = |A \cap B| / |A \cup B|$ where $A$ and $B$ are `frozenset`s of hash values. An early-exit is applied when $|A \cap B| = 0$.
 - **Intra-FASTA skip** — Same-FASTA comparisons are skipped in $O(1)$ by checking the FASTA label key before entering the inner loop.
 - **Job granularity** — One job per query chunk (chunk size = ceil(N_queries / n_workers)), compared to the earlier approach of N_tiles × chunk jobs. This reduces scheduler overhead for large databases.
@@ -263,7 +263,7 @@ When `--compare_references` is passed to `match_paths.py`, an alternative — an
 
 ### 3.10 Pre-Removal Read Count Index (`_count_reads_per_ref`)
 
-Before any reads are removed, `_count_reads_per_ref()` builds a dict of `{reference: read_count}` for every contig in the BAM. It uses the BAM index statistics (`pysam.AlignmentFile.get_index_statistics()`) which is an O(N_references) operation — no reads are iterated. If the index is unavailable, it falls back to a full single-pass scan.
+Before any reads are removed, `_count_reads_per_ref()` builds a dict of `{reference: read_count}` for every contig in the BAM. It uses the BAM index statistics (`pysam.AlignmentFile.get_index_statistics()`) which is an O(N_references) operation, meaning no reads have to be iterated over. If the index is unavailable, it falls back to a full single-pass scan.
 
 This index is what enables the $N_{\text{contig}} / N_{\text{alt}}$ ratio inside the ANI dominance term $\Omega_{\text{ani}}$ (Section 3.6).
 
@@ -301,7 +301,7 @@ This fraction is passed through a sigmoid curve to produce a 0–1 confidence va
 
 ### 5.2 Sigmoid Function
 
-A **sigmoid** is an S-shaped curve that smoothly converts any input value into a number between 0 and 1. Think of it like a dimmer switch: instead of flipping abruptly from "off" to "on," it gradually ramps up. We use it here because we don't want the score to jump from 0 to 1 the instant coverage crosses a threshold — we want a smooth transition.
+A **sigmoid** is an S-shaped curve that smoothly converts any input value into a number between 0 and 1. Think of it like a dimmer switch: instead of flipping abruptly from "off" to "on," it gradually ramps up. We use it here because we don't want the score to jump from 0 to 1 the instant coverage crosses a threshold. We want it to ramp up smoothly instead.
 
 Defined in `breadth_score_sigmoid()`:
 
@@ -312,21 +312,21 @@ Defined in `breadth_score_sigmoid()`:
 Where:
 
 - $c$ = the coverage fraction (covered_bases / reference_length). This is just "what percentage of the genome has at least one read on it?" It ranges from 0 (nothing covered) to 1 (everything covered).
-- $m$ = the midpoint — the coverage level where the sigmoid outputs 0.5, meaning "we're 50/50 on whether this is real." Default is 0.01 (i.e., 1% of the genome covered).
-- $s$ = the steepness — controls how quickly the curve transitions from low confidence to high confidence around the midpoint. A higher number makes the jump sharper. Default is 12,000.
+- $m$ = the midpoint, meaning the coverage level at which the sigmoid outputs 0.5, meaning "we're 50/50 on whether this is real." Default is 0.01 (i.e., 1% of the genome covered).
+- $s$ = the steepness, which controls how quickly the curve transitions from low confidence to high confidence around the midpoint. A higher number makes the jump sharper. Default is 12,000.
 - $e$ = Euler's number (~2.718), just a mathematical constant that gives the curve its smooth S-shape.
 
 **Overflow protection:** If $s \cdot (c - m) \geq 50$, the function returns 1.0. If $\leq -50$, it returns 0.0.
 
 ### 5.3 MAPQ Scaling
 
-Low mapping quality (MAPQ ≈ 0) suggests reads are aligning ambiguously — they could plausibly belong to multiple organisms, so we can't be sure they belong to this one. When most reads have low MAPQ, we scale the breadth score down to reflect that uncertainty:
+Low mapping quality (MAPQ ≈ 0) suggests reads are aligning ambiguously. The aligner found more than one place each read fits about equally well, so we cannot be confident it came from this organism rather than one of the others. When most reads have low MAPQ, we scale the breadth score down to reflect that uncertainty:
 
 ```math
 \text{mapq\_scale} = (\text{highmapq\_fraction})^{p}
 ```
 
-Where $p$ (the exponent) = `mapq_breadth_power` (default: 2.0). Squaring the high-MAPQ fraction means that if, say, only 70% of reads are high-quality, the penalty is 0.7² = 0.49 — a meaningful reduction. This makes the score more conservative when read quality is mixed.
+Where $p$ (the exponent) = `mapq_breadth_power` (default: 2.0). Squaring the high-MAPQ fraction means that if, say, only 70% of reads are high-quality, the penalty is 0.7² = 0.49, which is a meaningful reduction. This makes the score more conservative when read quality is mixed.
 
 ### 5.4 Final Breadth Log Score
 
@@ -342,7 +342,7 @@ mapq_scale = 0.9² = 0.81
 breadth_log_score = 1.0 × 0.81 = 0.81
 ```
 
-> **Where $c$ comes from at species/genus level.** At the strain level $c$ is simply covered bases ÷ reference length. At the species and genus levels it is subject to the roll-up overrides in [11.2](#112-speciesgenus-roll-up-score-overrides) — in particular a **maximum across member accessions**, which is size-gated to avoid a single small scaffold standing in for a whole genome ([11.3](#113-size-eligibility-for-the-representative-coverage-maximum)). Because the sigmoid saturates by ~1.5 % coverage, this input is worth checking first when a species breadth score looks implausibly high next to its reported `Breadth %`.
+> **Where $c$ comes from at species/genus level.** At the strain level $c$ is simply covered bases ÷ reference length. At the species and genus levels it is subject to the roll-up overrides in [11.2](#112-speciesgenus-roll-up-score-overrides). In particular it can be replaced by a **maximum across member accessions**, which is size-gated to avoid a single small scaffold standing in for a whole genome ([11.3](#113-size-eligibility-for-the-representative-coverage-maximum)). Because the sigmoid saturates by ~1.5 % coverage, this input is worth checking first when a species breadth score looks implausibly high next to its reported `Breadth %`.
 
 ### 5.5 Tunable Parameters by Sample Type
 
@@ -363,7 +363,7 @@ Inspiration for Gini is derived from a paper that used gini to determine gene ex
 
 ### 6.1 What It Measures
 
-The Gini score measures how evenly reads are spread across the genome. If an organism is truly present, reads should appear across many different genomic positions — not just cluster in one conserved region.
+The Gini score measures how evenly reads are spread across the genome. If an organism is truly present, reads should appear across many different genomic positions, not just cluster in one conserved region.
 
 The pipeline inverts the classical Gini coefficient so that **uniform coverage → high score** and **clumped coverage → low score**.
 
@@ -381,7 +381,7 @@ The full computation lives in `getGiniCoeff()` and has five sub-steps.
 
 #### Step 1: Build a Transformed Coverage Histogram
 
-Each region's depth is log-transformed to reduce the effect of extreme outliers. Imagine one region has a depth of 10,000 while most are around 10 — without the log transform, that one outlier would dominate the calculation. The log squashes those extremes:
+Each region's depth is log-transformed to reduce the effect of extreme outliers. Imagine one region has a depth of 10,000 while most are around 10. Without the log transform, that one outlier would dominate the calculation. The log squashes those extremes:
 
 ```math
 d'_i = \log_{10}(1 + d_i)
@@ -398,7 +398,7 @@ The Gini coefficient is borrowed from economics (where it measures wealth inequa
 To calculate it:
 
 1. Sort coverage values from lowest to highest
-2. Build a **Lorenz curve** — a line that shows "what fraction of total coverage is accounted for by the bottom X% of genome positions?" In a perfectly equal world, the bottom 50% of positions would hold 50% of coverage. In practice, low-coverage positions hold very little.
+2. Build a **Lorenz curve**, which is a line that shows "what fraction of total coverage is accounted for by the bottom X% of genome positions?" In a perfectly equal world, the bottom 50% of positions would hold 50% of coverage. In practice, low-coverage positions hold very little.
 3. Measure the area under the Lorenz curve ($A_L$) using a standard trapezoid method:
 
 ```math
@@ -457,7 +457,7 @@ Breaking this down:
 
 - First, we find the **midpoint** of each covered region: $(s_i + e_i) / 2$, where $s_i$ is the start position and $e_i$ is the end position of region $i$.
 - $\bar{m}$ (m-bar) is the **average midpoint** across all $n$ regions. It tells us where the "center of mass" of coverage is.
-- $\sigma^2$ (sigma squared) is the **variance** of those midpoints — how spread out they are from the average. If all regions are near the same spot, variance is low. If they're scattered across the genome, variance is high.
+- $\sigma^2$ (sigma squared) is the **variance** of those midpoints, meaning how spread out they are from the average. If all regions are near the same spot, variance is low. If they're scattered across the genome, variance is high.
 - **$L^2/12$** is the key normalization term. It represents the **maximum possible variance** you'd see if regions were spread out as evenly as possible (uniformly distributed) across a genome of length $L$. This comes from a well-known statistical fact: a uniform distribution over any range [0, L] has a variance of exactly L²/12. By dividing the actual variance by this, we get a ratio that tells us "how spread out are our regions compared to the best-case scenario?" The denominator has been shown with some slight benchmarking to be sufficient for most genomes but could use some additional tuning in the future.
 - $D$ (the Dispersion factor) is the square root of that ratio, which brings it back to the same scale as the original positions. $D$ falls in the range [0, 1]: a value near 0 means everything is clustered together, while a value near 1 means the regions are spread out almost as well as theoretically possible.
 
@@ -486,16 +486,16 @@ Final          = min(1.0, 1.0 × 3.0 × 1.35) = 1.0 (clamped to 1.0)
 
 The minhash component asks: _how much did this organism's signal change after we removed cross-mapped reads?_
 
-An organism that loses most of its reads during conflict resolution probably wasn't genuinely present — those reads belonged to something else. An organism that retains its reads is more likely real.
+An organism that loses most of its reads during conflict resolution probably wasn't genuinely present, because those reads belonged to something else. An organism that retains its reads is more likely real.
 
 ### 7.2 Raw Minhash Score
 
 The conflict detection pipeline produces per-reference metrics at the species level. Two values are key:
 
-- **`Δ⁻¹ Breadth`** ($B_r$): The ratio of post-removal breadth to pre-removal breadth. Think of it as "what fraction of genome coverage survived after we removed ambiguous reads?" A value of 1.0 means no breadth was lost (good — the signal was all unique). A value of 0.5 means half the coverage came from reads that could've belonged to a different organism (concerning).
-- **`Δ All%`** ($\Delta\%$): The percentage of total reads that were removed during conflict resolution. The Δ (delta) here means "change" — specifically how many reads changed (got removed).
+- **`Δ⁻¹ Breadth`** ($B_r$): The ratio of post-removal breadth to pre-removal breadth. Think of it as "what fraction of genome coverage survived after we removed ambiguous reads?" A value of 1.0 means no breadth was lost, which is good because it means the signal was all unique. A value of 0.5 means half the coverage came from reads that could've belonged to a different organism (concerning).
+- **`Δ All%`** ($\Delta\%$): The percentage of total reads that were removed during conflict resolution. The Δ (delta) here means "change," specifically how many reads changed by being removed.
 
-The raw minhash score blends two retention signals — breadth retention and read retention — to differentiate true positives from false positives, particularly within high-ANI conflict groups (e.g. _E. coli_ vs _Shigella_) where $B_r$ alone is nearly identical for every member:
+The raw minhash score blends two retention signals, breadth retention and read retention, to differentiate true positives from false positives, particularly within high-ANI conflict groups (e.g. _E. coli_ vs _Shigella_) where $B_r$ alone is nearly identical for every member:
 
 - **`Δ⁻¹ Breadth`** ($B_r$): fraction of genome breadth surviving conflict removal (0–1).
 - **Read retention** ($R_r$): fraction of reads surviving conflict removal, i.e. `Pass Filtered Reads / Total Reads`.
@@ -506,7 +506,7 @@ The raw minhash score blends two retention signals — breadth retention and rea
 
 Read retention is weighted more heavily (70%) because it differentiates conflict-group members much more cleanly: the dominant true-positive organism retains most of its reads during removal, while false-positive relatives lose the majority of theirs.
 
-**Example — O104:H4 vs Shigella in the same conflict group:**
+**Example, O104:H4 vs Shigella in the same conflict group:**
 
 ```
 O104:H4  (TP):  Br=0.12, read_retention=0.85  →  0.30×0.12 + 0.70×0.85 = 0.631
@@ -543,7 +543,7 @@ Here $w_b$ and $w_g$ are weights that control how much the breadth sigmoid vs. t
 \boxed{\text{minhash\_reduction} = \text{clamp}(\text{conf},\; 0,\; 1)}
 ```
 
-> **Note:** The value stored as `minhash_reduction` is the _confidence_ value, not the raw minhash score itself. This means the minhash component represents how confident we are that the organism's alignment signal is real — primarily driven by whether the organism has meaningful genome breadth.
+> **Note:** The value stored as `minhash_reduction` is the _confidence_ value, not the raw minhash score itself. This means the minhash component represents how confident we are that the organism's alignment signal is real, and that confidence is driven mainly by whether the organism has meaningful genome breadth.
 
 At the group (species/genus) levels the gate is the product of three factors, **all** of which must be healthy for minhash to survive:
 
@@ -551,17 +551,17 @@ At the group (species/genus) levels the gate is the product of three factors, **
 \text{gate} = \text{depth\_conc\_penalty} \times \text{contig\_penalty} \times \text{breadth\_sigmoid}(c)
 ```
 
-Note that `breadth_sigmoid(c)` here uses the **same** $c$ as the breadth component, so an inflated group coverage does not just raise breadth — it simultaneously unlocks the minhash term, and the two are the two largest weights in the default profile. This coupling is why a single bad coverage value moves TASS so far; see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) for the guard and the worked *P. vivax* example.
+Note that `breadth_sigmoid(c)` here uses the **same** $c$ as the breadth component, so an inflated group coverage does not just raise breadth. It simultaneously unlocks the minhash term, and the two are the two largest weights in the default profile. This coupling is why a single bad coverage value moves TASS so far; see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) for the guard and the worked *P. vivax* example.
 
 ### 7.4 Low-Read Penalty with Coverage Bypass
 
-Organisms with very few reads relative to the total are more likely to be false positives, so their `minhash_confidence` is scaled down by a coverage-aware penalty. Rather than applying the penalty at full strength regardless of coverage evidence, it is **faded out when the organism has solid genome breadth** — preventing a well-covered dominant organism from being dragged down by the global read-fraction sigmoid:
+Organisms with very few reads relative to the total are more likely to be false positives, so their `minhash_confidence` is scaled down by a coverage-aware penalty. Rather than applying the penalty at full strength regardless of coverage evidence, it is **faded out when the organism has solid genome breadth**. This keeps a well-covered dominant organism from being dragged down by the global read-fraction sigmoid:
 
 ```math
 w_{\text{pen}} = 0.35 \times \bigl(1 - \min\!\bigl(1.0,\; \text{cov\_conf} + 0.20 \times \text{mapq\_norm}\bigr)\bigr)
 ```
 
-where `mapq_norm` $= \min(1.0, \text{meanmapq} / 60)$. The additional MapQ bypass term (`0.20 × mapq_norm`) fades the penalty further when reads are high-quality — a high-MAPQ organism with few reads (e.g. a rare pathogen in a sterile-site sample) should not be penalised as harshly as a low-MAPQ scatter hit.
+where `mapq_norm` $= \min(1.0, \text{meanmapq} / 60)$. The additional MapQ bypass term (`0.20 × mapq_norm`) fades the penalty further when reads are high-quality. A high-MAPQ organism with few reads, such as a rare pathogen in a sterile-site sample, should not be penalised as harshly as a low-MAPQ scatter hit.
 
 ```math
 \text{minhash\_confidence} \mathrel{*}= \big(1 - w_{\text{pen}}\big) + \big(w_{\text{pen}} \times \text{rpm\_weight}\big)
@@ -579,17 +579,17 @@ and `cov_conf = breadth_sigmoid(coverage)`.
 
 | `cov_conf`          | $w_{\text{pen}}$ | Penalty at `rpm_weight=0.1` | Meaning                              |
 | ------------------- | ---------------- | --------------------------- | ------------------------------------ |
-| 0.95 (100% breadth) | 0.017            | ×0.998 (≈ none)             | Dominant organism — penalty bypassed |
+| 0.95 (100% breadth) | 0.017            | ×0.998 (≈ none)             | Dominant organism, penalty bypassed |
 | 0.50 (moderate)     | 0.175            | ×0.843 (−16%)               | Moderate dampening                   |
 | 0.10 (sparse)       | 0.315            | ×0.717 (−28%)               | Full penalty applies                 |
 
 When `mapq_norm = 1.0` (MAPQ 60), the effective coverage bypass is raised by 0.20, reducing $w_{\text{pen}}$ further at every coverage level.
 
-This ensures that a high-confidence organism like O104:H4 — which spans the full genome — is never unfairly penalised simply because its read fraction is computed against total sample reads that include many other organisms.
+This ensures that a high-confidence organism like O104:H4, which spans the full genome, is never unfairly penalised simply because its read fraction is computed against total sample reads that include many other organisms.
 
 ### 7.5 RPM-Normalised Minhash Reduction (Multi-Member Groups)
 
-Within each parent group (organisms sharing the same `toplevelkey` — i.e. the same species or taxid group), minhash scores are further adjusted based on each organism's share of total RPM within that group. This is the final normalisation step and runs _after_ the confidence gate and read-penalty.
+Within each parent group (organisms sharing the same `toplevelkey`, i.e. the same species or taxid group), minhash scores are further adjusted based on each organism's share of total RPM within that group. This is the final normalisation step and runs _after_ the confidence gate and read-penalty.
 
 #### Solo organisms (only member in their group)
 
@@ -605,7 +605,7 @@ A single organism in its group gets an **exclusivity boost**: the gap between it
 
 The `minhash_confidence` ceiling ensures a low-coverage solo organism can't inflate itself beyond what its coverage evidence supports.
 
-#### Multi-member groups — dominant organism
+#### Multi-member groups: dominant organism
 
 The member with the highest RPM in the group is **boosted toward its coverage-gate ceiling** rather than scaled down. This is the key change for high-ANI groups like O104:H4 vs Shigella:
 
@@ -627,11 +627,11 @@ boost   = 0.05 × 0.60 = 0.03
 adjusted = min(0.95, 0.90 + 0.03) = 0.93   ← was 0.72 before this change
 ```
 
-#### Multi-member groups — losing organisms
+#### Multi-member groups: losing organisms
 
 All non-dominant members are penalised using a two-part multiplicative scale:
 
-**Part 1 — RPM-share floor:**
+**Part 1, the RPM-share floor:**
 
 ```math
 \text{base\_scale} = \underbrace{0.10}_{\text{floor}} + 0.90 \times \text{rpm\_share}
@@ -639,7 +639,7 @@ All non-dominant members are penalised using a two-part multiplicative scale:
 
 The floor of 0.10 (reduced from the previous 0.30) prevents partial false positives from retaining an inflated minhash score. With a 10% floor, Shigella at 8% RPM share gets a base scale of ≈ 0.17.
 
-**Part 2 — Coverage-ratio penalty:**
+**Part 2, the coverage-ratio penalty:**
 
 ```math
 r_{\text{cov}} = \min\!\Big(1.0,\; \frac{c_{\text{this}}}{c_{\text{dominant}}}\Big)
@@ -651,7 +651,7 @@ r_{\text{cov}} = \min\!\Big(1.0,\; \frac{c_{\text{this}}}{c_{\text{dominant}}}\B
 
 If the dominant organism has 20% genome coverage and this organism only has 4%, the coverage ratio is 0.20, giving `cov_scale = 0.25 + 0.75×0.20 = 0.40`. This extra penalty captures the case where a low-coverage organism has a similar RPM share simply because its reads all piled into one conserved region.
 
-**Full worked example — Shigella vs O104:H4:**
+**Full worked example, Shigella vs O104:H4:**
 
 ```
 rpm_share  = 0.21   cov = 8%   top_cov = 20%
@@ -684,9 +684,9 @@ P_{\text{base}} = \Phi(z)
 
 Breaking this down:
 
-- $f_{\text{obs}}$ is the **observed fraction** of reads belonging to this organism — simply its read count divided by total reads.
+- $f_{\text{obs}}$ is the **observed fraction** of reads belonging to this organism, which is simply its read count divided by the total read count.
 - $\mu_{\text{HMP}}$ (mu) is the **average abundance** for this organism at this body site, according to the Human Microbiome Project data.
-- $\sigma_{\text{HMP}}$ (sigma) is the **standard deviation** of that abundance — how much variation is normal.
+- $\sigma_{\text{HMP}}$ (sigma) is the **standard deviation** of that abundance, which tells you how much variation is normal.
 - $z$ is the **z-score**: how many standard deviations away from normal our observation is. A z-score of 0 means "exactly average," +2 means "well above average," and -2 means "well below average."
 - $\Phi(z)$ (Phi of z) converts the z-score into a **percentile** on a bell curve. For example, a z-score of 0 gives the 50th percentile; a z-score of +2 gives the 97.5th percentile.
 
@@ -709,7 +709,7 @@ Within each species, strains are compared by their plasmid coverage. Calc. in `m
 Q = \sqrt{B_{\text{plasmid}} \times G_{\text{plasmid}}}
 ```
 
-Where $B_{\text{plasmid}}$ is the breadth sigmoid score for the plasmid's coverage and $G_{\text{plasmid}}$ is the Gini coefficient for the plasmid's depth distribution. The square root of this product is called a **geometric mean** — it's a way of averaging two values that requires _both_ to be decent. The reason we use the geometric mean is because it accounts for means in extreme value scenarios i.e. there is a more likely scenario that a small plasmid will either have no coverage or super good coverage. If either breadth or uniformity is near zero, the geometric mean is poor. You can't fake a good plasmid score with good breadth of coverage but terrible uniformity, or vice versa.
+Where $B_{\text{plasmid}}$ is the breadth sigmoid score for the plasmid's coverage and $G_{\text{plasmid}}$ is the Gini coefficient for the plasmid's depth distribution. The square root of this product is called a **geometric mean**. It is a way of averaging two values that requires _both_ of them to be decent. The reason we use the geometric mean is because it accounts for means in extreme value scenarios i.e. there is a more likely scenario that a small plasmid will either have no coverage or super good coverage. If either breadth or uniformity is near zero, the geometric mean is poor. You can't fake a good plasmid score with good breadth of coverage but terrible uniformity, or vice versa.
 
 **Relative disparity** (how does this strain compare to others in the same species?):
 
@@ -758,7 +758,7 @@ Average amino acid identity from a DIAMOND BLASTX protein alignment, weighted by
 
 ### 9.1 The Core Weighted Sum
 
-Computed in `compute_tass_score()`. The final score is simply a **weighted sum** — each component score ($x_i$) is multiplied by its relative weight ($w_i$), and then they're all added together and clamped between 0 and 1. Components with higher weights have more influence on the final result:
+Computed in `compute_tass_score()`. The final score is simply a **weighted sum**: each component score ($x_i$) is multiplied by its relative weight ($w_i$), and then they're all added together and clamped between 0 and 1. Components with higher weights have more influence on the final result:
 
 ```math
 \boxed{
@@ -797,7 +797,7 @@ Expanded:
 | `diamond_identity`     | 0.00     | `--diamond_identity`          | included |
 | `plasmid_bonus_weight` | 0.00     | `--plasmid_bonus_weight`      | bonus    |
 
-**What if all weights don't add up to 1.0?** The three active primary weights (breadth=0.27, minhash=0.31, gini=0.42) sum to 1.0, which is the intended normalization. The plasmid bonus and abundance confidence weights sit outside this normalized pool and are additive on top of the base sum. This is intentional — the final score is clamped to $[0, 1]$ at the end, so overshooting is fine. It allows components to reinforce each other when the support for an organism is strong.
+**What if all weights don't add up to 1.0?** The three active primary weights (breadth=0.27, minhash=0.31, gini=0.42) sum to 1.0, which is the intended normalization. The plasmid bonus and abundance confidence weights sit outside this normalized pool and are additive on top of the base sum. This is intentional. The final score is clamped to $[0, 1]$ at the end, so overshooting is fine. It allows components to reinforce each other when the support for an organism is strong.
 
 ### 9.3 Additive Modifiers
 
@@ -807,7 +807,7 @@ Expanded:
 \text{TASS}_1 = \text{TASS}_{\text{base}} + w_{\text{plasmid}} \times \text{plasmid\_score}
 ```
 
-Where $w_{\text{plasmid}}$ = `plasmid_bonus_weight` (default: 0.0 — disabled).
+Where $w_{\text{plasmid}}$ = `plasmid_bonus_weight` (default: 0.0, which disables it).
 
 This can also work with additional additive modifiers to be added in the future.
 
@@ -833,7 +833,7 @@ Where $p$ = `score_power`. Some examples:
 
 - $p = 0.5$: score 0.09 → 0.30, score 0.95 → 0.97 (rises low scores, making borderline organisms more visible)
 - $p = 0.3$: score 0.09 → 0.52, score 0.95 → 0.98 (dramatically rises low scores)
-- $p = 1.0$: no change (default — the score passes through as-is)
+- $p = 1.0$: no change (this is the default, and the score passes through as-is)
 
 The transform is **not** applied uniformly across organisms: a per-record `score_power_scale` derived from ANI grouping determines how much of it each organism receives. See [11.6](#116-ani-aware-score-power-scaling).
 
@@ -1000,27 +1000,27 @@ At each level, metrics are either summed (`numreads`, `covered_bases`), averaged
 
 ### 11.1 LCA-aware read removal (species/genus)
 
-`match_paths.py` resolves alignment conflicts (Section 3.6) at the **strain** level: a read that maps about equally well to two references is assigned to one and removed from the other. For organisms with several near-identical strains in the database — the canonical case is three closely related *Salmonella* strains in a dilution series — this is too aggressive at higher ranks: reads that are ambiguous *between strains of the same species* are not actually ambiguous *about the species*. Strain-level removal therefore cannibalises each strain's coverage and read count, and every strain can fall below the cutoff even though the species is clearly present.
+`match_paths.py` resolves alignment conflicts (Section 3.6) at the **strain** level: a read that maps about equally well to two references is assigned to one and removed from the other. For organisms with several near-identical strains in the database, this is too aggressive once you move above the strain rank. The canonical case is three closely related *Salmonella* strains in a dilution series. A read that could have come from any of the three is genuinely ambiguous *about which strain*, but it is not ambiguous at all *about the species*, since all three candidates are the same species. Strain-level removal does not know that, so the strains end up eating into each other's numbers: every ambiguous read is subtracted from all but one of them. Each strain's coverage and read count drops, and all three can land below the reporting cutoff even though the species is obviously present.
 
-To fix this, `match_paths.py` now builds **accession → species (`subkey`)** and **accession → genus (`toplevelkey`)** rollup maps from the taxdump *before* conflict removal runs, and passes them into `determine_conflicts`. Reads that are ambiguous only among members of the same species (or genus) are **kept** at that level (LCA-aware removal). For each accession the conflict step emits, alongside the strain-level numbers, covered bases and surviving read counts under species-LCA and genus-LCA removal (`Covered BP Subkey/Toplevelkey`, `Pass Filtered Reads Subkey/Toplevelkey`). These per-taxid removal numbers are written to `alignment/<sample>_removal_stats_by_taxid.xlsx`.
+To fix this, `match_paths.py` now builds **accession → species (`subkey`)** and **accession → genus (`toplevelkey`)** rollup maps from the taxdump *before* conflict removal runs, and passes them into `determine_conflicts`. Reads that are ambiguous only among members of the same species (or genus) are **kept** at that level. This is called LCA-aware removal, after the *lowest common ancestor*: the deepest point in the taxonomy that every one of a read's candidate references sits underneath. If that point is at or below the rank being scored, the read is not ambiguous about that rank, so it stays. For each accession the conflict step emits, alongside the strain-level numbers, covered bases and surviving read counts under species-LCA and genus-LCA removal (`Covered BP Subkey/Toplevelkey`, `Pass Filtered Reads Subkey/Toplevelkey`). These per-taxid removal numbers are written to `alignment/<sample>_removal_stats_by_taxid.xlsx`.
 
 ### 11.2 Species/genus roll-up score overrides
 
 When the strain rows are aggregated to species and genus, the strain-removal coverage would still understate the group. The aggregation therefore applies three overrides built from the LCA-aware columns:
 
-- **Union breadth.** Species/genus breadth is measured as the union of member coverage — Σ covered-bp ÷ Σ reference length under same-rank-LCA removal — so it reflects cross-*species* separability rather than intra-strain competition. This overrides the strain-derived `Breadth New` / `Δ⁻¹ Breadth` feeding the minhash score.
-- **Representative (best-strain) coverage.** Because near-identical conspecific strains are essentially the same genome, the group's coverage is taken as the **maximum** per-member breadth fraction (and the max against each strain's actual post-removal coverage), not the length-weighted pool. This prevents one divergent or poorly covered member reference from diluting an otherwise ~100 % species call. It also guards against conserved cross-species regions (rRNA, housekeeping genes) being stripped by species-LCA removal and making the representative fraction look artificially low. **This maximum is restricted to accessions large enough to represent the genome** — see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) below.
-- **Pre-MAPQ read count.** Strain-level `numreads` only counts reads with MAPQ ≥ `--minmapq` (default 7). For near-identical strains most reads have MAPQ 0 — ambiguous about *which strain*, but not about the species — so species/genus RPM/abundance instead use the pre-MAPQ count (reads surviving species-LCA removal regardless of MAPQ), summed per group without double counting.
+- **Union breadth.** Species/genus breadth is measured as the union of member coverage (Σ covered-bp ÷ Σ reference length under same-rank-LCA removal), so it reflects how well the species can be told apart from *other species*, not how its own strains compete with each other. This overrides the strain-derived `Breadth New` / `Δ⁻¹ Breadth` feeding the minhash score.
+- **Representative (best-strain) coverage.** Because near-identical conspecific strains are essentially the same genome, the group's coverage is taken as the **maximum** per-member breadth fraction (and the max against each strain's actual post-removal coverage), not the length-weighted pool. This prevents one divergent or poorly covered member reference from diluting an otherwise ~100 % species call. It also guards against conserved cross-species regions (rRNA, housekeeping genes) being stripped by species-LCA removal and making the representative fraction look artificially low. **This maximum is restricted to accessions large enough to represent the genome**; see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) below.
+- **Pre-MAPQ read count.** Strain-level `numreads` only counts reads with MAPQ ≥ `--minmapq` (default 7). For near-identical strains most reads have MAPQ 0, meaning they are ambiguous about *which strain* but not about the species. Species and genus RPM/abundance therefore use the pre-MAPQ count instead (reads surviving species-LCA removal regardless of MAPQ), summed per group without double counting.
 
 The combined effect is "MAPQ relief": e.g. in the *Salmonella* test, species-level effective minhash factor rises from 0.134 to 0.682, so a real species/genus call survives even when no single strain does. In the [interactive report](Interactive-Report#roll-up-rescue-markers) these are surfaced as the orange (species) / purple (genus) roll-up rescue markers.
 
 A related fix injects each reference's mean conflict MAPQ into the shared-windows cluster-dominance record so the dominant-organism gate floor in `optimize_weights.py` activates on that path too (previously a missing value silently forced the floor to 0).
 
-> **Disabling removal for comparison.** `--no_read_removal` (a clearer alias of `--skip_read_removal_scoring`) computes conflict regions and writes the stats to disk but applies **no** read removal to the scoring inputs — coverage, Gini, numreads and TASS all derive from the complete original alignment set. Useful for an on/off TASS comparison when post-removal coverage is very low.
+> **Disabling removal for comparison.** `--no_read_removal` (a clearer alias of `--skip_read_removal_scoring`) computes conflict regions and writes the stats to disk but applies **no** read removal to the scoring inputs, so coverage, Gini, numreads and TASS all derive from the complete original alignment set. Useful for an on/off TASS comparison when post-removal coverage is very low.
 
 ### 11.3 Size eligibility for the representative-coverage maximum
 
-The representative-coverage override in 11.2 takes a **maximum across members**. The subtlety is what counts as a member: `comparison_df` is indexed **per accession**, and an accession is one BAM reference — that is, **one contig**, not one genome. For a chromosome-level assembly the two coincide (one accession *is* the genome) and the maximum behaves exactly as intended. For a **scaffold-level draft assembly** they do not.
+The representative-coverage override in 11.2 takes a **maximum across members**. The subtlety is what counts as a member: `comparison_df` is indexed **per accession**, and an accession is one BAM reference, which means **one contig** and not necessarily one genome. For a chromosome-level assembly those are the same thing (the single accession *is* the whole genome), and the maximum behaves exactly as intended. For a **scaffold-level draft assembly** they do not.
 
 The failure mode this creates:
 
@@ -1037,7 +1037,7 @@ That single value is not confined to the breadth term. `agg['coverage']` is cons
 
 Species TASS lands at **~89** for an organism that is not present. The strain-level rows are unaffected and score correctly (2.6–5.0), which is the diagnostic signature: **a species scoring 80+ while every one of its strains scores below 10 is this bug.**
 
-**The guard.** An accession may set its group's maximum only if it is large enough to plausibly represent the genome — it must clear **either** bar:
+**The guard.** An accession may set its group's maximum only if it is large enough to plausibly stand in for the whole genome. It has to clear **either** of these two bars:
 
 ```math
 \text{len}_{\text{acc}} \geq f \cdot \sum_{\text{group}} \text{len} \quad\textbf{or}\quad \text{len}_{\text{acc}} \geq L_{\min}
@@ -1047,7 +1047,7 @@ where $f$ = `--rep_breadth_min_frac` (default 0.01, i.e. 1 % of the group's tota
 
 The bars are deliberately loose. A 4.6 Mb *E. coli* chromosome clears both by orders of magnitude and still sets the maximum; its 5 kb plasmid at 100 % coverage does not. The three-strain *Salmonella* case from 11.2 is byte-for-byte unchanged (coverage 0.99, TASS 92.85 before and after).
 
-**Interaction with the contig-utilisation penalty.** The Gini contig-utilisation penalty (6, step "Fix 1") exists precisely to catch "reads on 5 of 2,700 contigs", and it also multiplies into the minhash coverage gate. It was silently inert at the species and genus levels: it counted `len(entries)`, and at those levels `entries` are **strain** records — typically one — so the group saw `1/1` contigs and applied no penalty. It now sums the `n_contigs_total` / `n_contigs_covered` stamped onto each member by the strain-level aggregation, falling back to `len(entries)` only when members carry no such annotation (i.e. at the strain level itself, where `entries` genuinely *are* contigs). *P. vivax* now presents as `5/2700` → penalty ≈ 0.09.
+**Interaction with the contig-utilisation penalty.** The Gini contig-utilisation penalty (6, step "Fix 1") exists precisely to catch "reads on 5 of 2,700 contigs", and it also multiplies into the minhash coverage gate. It was silently inert at the species and genus levels: it counted `len(entries)`, and at those levels `entries` are **strain** records, and there is usually only one of them, so the group saw `1/1` contigs and applied no penalty. It now sums the `n_contigs_total` / `n_contigs_covered` stamped onto each member by the strain-level aggregation, falling back to `len(entries)` only when members carry no such annotation (i.e. at the strain level itself, where `entries` genuinely *are* contigs). *P. vivax* now presents as `5/2700` → penalty ≈ 0.09.
 
 The two guards are independent and complementary: size eligibility stops the fabricated coverage value at the source, and the contig-utilisation penalty catches groups where a large accession is genuinely eligible but the reads are still concentrated on a tiny slice of it.
 
@@ -1077,9 +1077,9 @@ Read R maps equally well to:
 
 At the strain level, R cannot identify the correct strain. At the species level every mapping agrees on **Species X**, so R is perfectly good species evidence. This is why `determine_conflicts` builds three removal sets rather than one (11.1): a read is removed only when its ambiguity **crosses the boundary of the rank being scored**.
 
-The intended outcome is a statement like *"the exact strain is unresolved, but the species is strongly supported"* — or, when ambiguity spans species but not genera, *"the species is unresolved, but the genus is strongly supported."*
+The intended outcome is a statement like *"the exact strain is unresolved, but the species is strongly supported"*, or, when the ambiguity spans several species of one genus, *"the species is unresolved, but the genus is strongly supported."*
 
-**Dominance-aware removal at the strain level.** Within a rank, removal is not symmetric (Section 3.6). The reference with the most support in a shared region is treated as the likely source; weaker references lose a larger fraction of their ambiguous reads; a strongly dominant reference is protected from repeated small removals. Without this, one true organism produces a cloud of equally confident false-positive strain hits.
+**Dominance-aware removal at the strain level.** Within a single rank, the two sides of a conflict are not treated as equals (Section 3.6). When two references compete for the same ambiguous reads, the pipeline does not split those reads down the middle. It works out which reference is the more likely true source and takes the reads away from the other one. The reference with the most support in a shared region is treated as that likely source. Weaker references lose a larger share of their ambiguous reads, and a reference that clearly dominates is protected from being whittled away by many small removals in a row. Without this asymmetry, a single organism that really is present would generate a cloud of relatives that all look equally confident, and every one of those relatives would be a false positive.
 
 *Conceptual poxvirus example.* One poxvirus is present, but conserved reads align to several related poxvirus references:
 
@@ -1092,13 +1092,13 @@ The intended outcome is a statement like *"the exact strain is unresolved, but t
 | Strain E | 330 | narrow coverage in conserved loci |
 | Strain F | 310 | narrow coverage in conserved loci |
 
-Strain A should retain the strongest breadth, evenness and read support; B–F should lose confidence to the extent their support sits in shared regions. If no reference has convincing strain-specific evidence, every strain score may stay modest even while the parent taxon is well supported. Nothing here is poxvirus-specific — it falls out of the general shared-sequence, dominance, breadth and rank-aware logic.
+Strain A should retain the strongest breadth, evenness and read support; B–F should lose confidence to the extent their support sits in shared regions. If no reference has convincing strain-specific evidence, every strain score may stay modest even while the parent taxon is well supported. None of this is poxvirus-specific. It falls out of the general shared-sequence, dominance, breadth and rank-aware logic described above.
 
-**Parent scores are recalculated, not inherited.** After strain-level processing, `match_paths.py` groups strains into species (`subkey`) and genus (`toplevelkey`) records; `calculate_normalized_groups()` reconstructs aggregate evidence and the group then passes through `calculate_aggregate_scores()` and `compute_tass_score()`. A parent score is therefore *not* `mean(child TASS)` and *not* `max(child TASS)` — it is `TASS(reconstructed parent-level evidence)`, computed from parent-level retained reads, breadth, Gini, minhash retention, MAPQ reliability, abundance and sibling disparity. This is the reason weak strain resolution does not imply weak species or genus detection.
+**Parent scores are recalculated, not inherited.** After strain-level processing, `match_paths.py` groups strains into species (`subkey`) and genus (`toplevelkey`) records; `calculate_normalized_groups()` reconstructs aggregate evidence and the group then passes through `calculate_aggregate_scores()` and `compute_tass_score()`. A parent score is therefore *not* `mean(child TASS)` and *not* `max(child TASS)`. It is `TASS(reconstructed parent-level evidence)`, computed from parent-level retained reads, breadth, Gini, minhash retention, MAPQ reliability, abundance and sibling disparity. This is the reason weak strain resolution does not imply weak species or genus detection.
 
 ### 11.5 Conditional MAPQ relief at the parent rank
 
-Low MAPQ normally reduces confidence, and rightly so — it means the aligner could not place the read confidently. But at the species or genus level, low MAPQ is often caused by *redundant members of the same valid group*: the uncertainty is about which **reference copy** the read came from, not about which **organism**. Crushing parent breadth by that MAPQ wrongly tanks a species that is confidently present.
+Low MAPQ normally reduces confidence, and rightly so, because it means the aligner could not decide where the read belonged. But at the species or genus level, low MAPQ is often caused by *redundant members of the same valid group*: the uncertainty is about which **reference copy** the read came from, not about which **organism**. Crushing parent breadth by that MAPQ wrongly tanks a species that is confidently present.
 
 `calculate_normalized_groups()` therefore lifts the effective high-MAPQ fraction toward 1.0, but only when all three conditions hold:
 
@@ -1116,7 +1116,7 @@ Low MAPQ normally reduces confidence, and rightly so — it means the aligner co
 \boxed{h_{\text{eff}} = h + (1 - h)\cdot\text{relief}}
 ```
 
-where $h$ is the raw `highmapq_fraction` and $h_{\text{eff}}$ is stored as `highmapq_fraction_effective` and used in place of $h$ in the breadth MAPQ scaling of Section 5.3. Redundancy is 0.5 at two members, 0.67 at three, 0.75 at four — so relief saturates slowly and never exceeds what minhash independently supports.
+where $h$ is the raw `highmapq_fraction` and $h_{\text{eff}}$ is stored as `highmapq_fraction_effective` and used in place of $h$ in the breadth MAPQ scaling of Section 5.3. Redundancy is 0.5 at two members, 0.67 at three and 0.75 at four, so the relief grows slowly as the group gets larger and never exceeds what minhash independently supports.
 
 This is not a blanket rescue. A single-member group gets **no** relief at all, and a group with weak minhash support gets almost none. It is the mechanism behind the *Salmonella* result quoted in 11.2 (`highmapq_fraction` 0.13, coverage 1.0, minhash 1.0 → species TASS unstuck from ~77).
 
@@ -1124,7 +1124,7 @@ This is not a blanket rescue. A single-member group gets **no** relief at all, a
 
 The optional power transform of Section 9.5 does not apply uniformly. `match_paths.py` pre-computes a per-organism `score_power_scale` that controls how much of the transform each record receives.
 
-Grouping is ANI-first: when an ANI matrix is available, organisms connected by ANI ≥ `--ani_threshold` are unioned into a group (transitive closure via union-find); otherwise the code falls back to `toplevelkey` grouping. Within each group:
+Grouping is ANI-first. When an ANI matrix is available, any two organisms whose ANI is at or above `--ani_threshold` are placed in the same group, and membership is transitive: if A is close to B and B is close to C, then A, B and C all end up in one group even if A and C were never similar enough to be linked directly. (Internally this is a union-find structure, which is just a fast way of merging sets as edges are discovered.) When no ANI matrix is available, the code falls back to grouping by `toplevelkey`. Within each group:
 
 ```math
 \text{score\ power\ scale} = \frac{\text{reads}_{\text{this}}}{\sum_{\text{group}} \text{reads}}
@@ -1136,11 +1136,11 @@ where $p$ = `score_power`. Reading off the endpoints: a scale of 1 gives the ful
 
 Important implications:
 
-- `score_power_scale` **does not divide the TASS score** — it only modulates an exponent;
+- `score_power_scale` **does not divide the TASS score**; it only changes an exponent;
 - it has no effect whatsoever when `score_power = 1.0` (the default);
 - the underlying breadth, minhash, Gini and disparity metrics remain the whole basis of the score.
 
-At the species and genus level the aggregate record normally represents the entire group and receives a scale of `1.0`. If ANI links several nominal parent groups into a larger super-group, proportional scaling is applied at the aggregate level too — conservative, but it means extreme cross-taxid similarity can still limit parent-rank recalibration.
+At the species and genus level the aggregate record normally represents the entire group and receives a scale of `1.0`. If ANI links several nominal parent groups into a larger super-group, proportional scaling is applied at the aggregate level too. That is deliberately conservative, but it does mean extreme similarity across separate taxonomy IDs can still hold back parent-rank recalibration.
 
 ### 11.7 Worked example: six near-identical strains
 
@@ -1152,7 +1152,7 @@ Strain 2: 101 reads      Strain 5:  98 reads
 Strain 3: 100 reads      Strain 6:  97 reads
 ```
 
-**Strain level.** No strain dominates, so sibling disparity is weak, strain-specific retention after conflict removal is reduced, and MAPQ is low because the aligner cannot choose a reference. With ~600 reads in the similarity group each strain's proportion is ≈ `100/600` = 0.167, so each receives only about one-sixth of the score-power effect when that transform is enabled (11.6) — which, again, does not divide TASS by six.
+**Strain level.** No strain dominates, so sibling disparity is weak, strain-specific retention after conflict removal is reduced, and MAPQ is low because the aligner cannot choose a reference. With ~600 reads in the similarity group each strain's proportion is ≈ `100/600` = 0.167, so each receives only about one-sixth of the score-power effect when that transform is enabled (11.6). Again, this does not divide TASS by six.
 
 **Species level.** All six mappings agree on the species, so aggregation retains reads ambiguous only among those six strains (11.1), restores the species-level pre-MAPQ read count and rank-aware breadth (11.2), applies conditional MAPQ relief now that minhash supports the group (11.5), recomputes Gini over aggregate coverage, and calculates a fresh species TASS. **Low or moderate strain scores with a high species score is the correct output here**, not a bug.
 
@@ -1168,7 +1168,7 @@ Strain 3: 100 reads      Strain 6:  97 reads
 | Similar moderate scores across many strains | Redundant references or unresolved cross-mapping |
 | High read count, low breadth/evenness, low TASS | Conserved-region or localized false-positive pattern |
 | One dominant strain broad; siblings low | Likely true strain with cross-mapped minor references |
-| Species 80+ while every strain scores < 10 | Diagnostic signature of the scaffold-breadth artefact — see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) |
+| Species 80+ while every strain scores < 10 | Diagnostic signature of the scaffold-breadth artefact; see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) |
 | All ranks low | Insufficient or incoherent evidence |
 
 **Limitations.** A parent score is not guaranteed to be high merely because several child references received reads. Species or genus TASS may legitimately stay low when ambiguity crosses the rank boundary; coverage is confined to a small conserved region; minhash support is weak; aggregate coverage is sparse or highly concentrated; a fragmented assembly offers no eligible representative accession (11.3); classifier or abundance evidence conflicts with alignment evidence; the configured weights emphasise metrics that remain weak; ANI links several nominal parent taxa into one ambiguity group; or too few strains survive the minimum-read filter.

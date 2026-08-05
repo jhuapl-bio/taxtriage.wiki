@@ -1,6 +1,6 @@
 # Microbial Categories
 
-Every organism TaxTriage reports carries a **microbial category** — `Primary`, `Opportunistic`, `Potential`, `Commensal`, or `Unknown`. The category is the pipeline's answer to *"if this organism is really here, does it matter?"*, and it is deliberately kept separate from [TASS](TASS-Scoring), which answers *"is this organism really here?"*
+Every organism TaxTriage reports carries a **microbial category**, which is one of `Primary`, `Opportunistic`, `Potential`, `Commensal`, or `Unknown`. The category is the pipeline's answer to *"if this organism is really here, does it matter?"*, and it is deliberately kept separate from [TASS](TASS-Scoring), which answers *"is this organism really here?"*
 
 > **The single most important thing to know:** the category never changes the TASS score. TASS is computed from breadth, Gini, minhash, disparity and HMP components only. Category controls **visibility, colour, ordering and triage priority** in the report. A `Commensal` with TASS 0.95 is a confident detection of something usually unremarkable; a `Primary` with TASS 0.08 is a weak signal for something that would matter if real. Read both columns together, always.
 
@@ -25,8 +25,8 @@ Three columns in the sheet drive this:
 | Column | Role |
 |---|---|
 | `general_classification` | The default category, used when the sample site gives no better information |
-| `pathogenic_sites` | Sites where this organism causes disease — a hit at one of these sites is promoted to `Primary` |
-| `commensal_sites` | Sites where this organism is normal flora — a hit at one of these sites is demoted to `Commensal` |
+| `pathogenic_sites` | Sites where this organism causes disease; a hit at one of these sites is promoted to `Primary` |
+| `commensal_sites` | Sites where this organism is normal flora; a hit at one of these sites is demoted to `Commensal` |
 
 Current contents of the shipped sheet (1,702 rows):
 
@@ -41,24 +41,24 @@ Current contents of the shipped sheet (1,702 rows):
 
 ## 2. The five categories
 
-### Primary — *a recognised cause of disease in its own right*
+### Primary: *a recognised cause of disease in its own right*
 
 An organism that causes disease in an immunocompetent host without needing a breach, a device, or immunosuppression. Finding it is meaningful regardless of how much of it there is. Examples: *Mycobacterium tuberculosis*, *Bacillus anthracis*, *Salmonella enterica*, *Neisseria meningitidis*, most reportable viruses.
 
-- **Always shown** in the PDF — there is no `--show_primary` flag because Primary is never hidden.
+- **Always shown** in the PDF. There is no `--show_primary` flag, because Primary is never hidden.
 - Rendered **crimson** (`#E85F50`) when the sample site matches the organism's `pathogenic_sites` (`annClass = Direct`), and **orange** (`#E67E22`) when it is Primary only by general classification for a different site (`annClass = Derived`). The legend calls the orange case *"Primary Pathogen (Other Sample Type)"*.
-- **Interpretation:** treat as actionable. If TASS is above the sample-type cutoff, this is your headline finding. If TASS is low, it still surfaces — check breadth of coverage and Gini before dismissing, since Primary organisms at very low abundance are exactly the case TaxTriage is designed not to drop.
+- **Interpretation:** treat as actionable. If TASS is above the sample-type cutoff, this is your headline finding. If TASS is low, the organism still appears in the report. Check breadth of coverage and Gini before dismissing it, since Primary organisms at very low abundance are exactly the case TaxTriage is designed not to drop.
 
-### Opportunistic — *causes disease given the right opening*
+### Opportunistic: *causes disease given the right opening*
 
 Pathogenic in a compromised host, at a normally sterile site, or in the presence of a device or wound, but frequently harmless elsewhere. Examples: *Pseudomonas aeruginosa*, *Candida albicans*, *Staphylococcus epidermidis*, *Enterococcus faecium*, *Acinetobacter baumannii*.
 
 - Hidden by default; shown with `--show_opportunistics`.
 - Rendered **pale amber** (`#ffe6a8`).
 - 98 of the 541 opportunistic rows also carry `commensal_sites`, which is what lets the same organism read as "flora" in a stool sample and as "pathogen" in blood.
-- **Interpretation:** the sample type is doing most of the work here. *S. epidermidis* in blood at high TASS is either a real line infection or a skin-contamination event — and TaxTriage will tag it `[skin flora]` to tell you which possibility to weigh. The same organism in a skin swab is background.
+- **Interpretation:** the sample type is doing most of the work here. *S. epidermidis* in blood at high TASS is either a real line infection or a skin-contamination event, and TaxTriage tags it `[skin flora]` so you know which possibility to weigh. The same organism in a skin swab is background.
 
-### Potential — *reported in the literature, weak or context-dependent evidence*
+### Potential: *reported in the literature, weak or context-dependent evidence*
 
 The widest bucket (557 rows). These are organisms with published case reports or plausible pathogenic capacity but no established role as a routine agent of disease. The `status` column separates the evidence tiers: `established` (1,339 rows across all categories) vs. `putative` (363 rows).
 
@@ -66,22 +66,22 @@ The widest bucket (557 rows). These are organisms with published case reports or
 - Rendered **light blue** (`#ADD8E6`).
 - **Interpretation:** hypothesis-generating, not conclusive. Useful when the Primary/Opportunistic tables come back empty and you need candidates. Cross-check `status`, the `reference` column, and the sample's clinical context before acting on one.
 
-### Commensal — *normal flora at this site*
+### Commensal: *normal flora at this site*
 
 Organisms expected in a healthy microbiome at the sampled site. Examples: *Thomasclavelia ramosa* (gut), *Cutibacterium acnes* (skin), most oral *Streptococcus* and *Veillonella*.
 
 - Hidden by default; shown with `--show_commensals`.
 - Rendered **light green** (`#90EE90`).
 - Can be removed from the candidate list entirely before alignment with `--remove_commensal` (see §5).
-- **Interpretation:** normally noise. But a commensal at high abundance in a *sterile* sample is the opposite of noise — either a genuine translocation/infection or a collection-contamination event. TaxTriage handles that case explicitly (§4).
+- **Interpretation:** normally noise. But a commensal at high abundance in a *sterile* sample is the opposite of noise. It is either a genuine translocation or infection, or a contamination event during collection. TaxTriage handles that case explicitly (§4).
 
-### Unknown — *not in the sheet*
+### Unknown: *not in the sheet*
 
 Anything detected that has no row in the pathogen sheet, and no annotated ancestor in its taxonomic lineage. `is_annotated = No`.
 
 - Hidden by default; shown with `--show_unidentified`.
 - Rendered **white**.
-- **Interpretation:** absence of evidence. Environmental, database-artefact, or simply un-curated organisms all land here. A high-TASS `Unknown` with strong even coverage is worth manual lookup — and is also the entry point for [Novelty Detection](Novelty-Detection).
+- **Interpretation:** absence of evidence. Environmental, database-artefact, or simply un-curated organisms all land here. A high-TASS `Unknown` with strong even coverage is worth looking up by hand, and it is also the entry point for [Novelty Detection](Novelty-Detection).
 
 ### Summary
 
@@ -93,7 +93,7 @@ Anything detected that has no row in the pathogen sheet, and no annotated ancest
 | Unknown | *(absent)* | — | ⬜ `#FFFFFF` | ❌ `--show_unidentified` | 1 | Un-curated; check manually |
 | Commensal | `commensal` | 152 | 🟩 `#90EE90` | ❌ `--show_commensals` | 0 | Expected background |
 
-The **severity rank** (`_category_severity()` in `create_report.py`) is what breaks ties when a species roll-up has to choose one label for several strains, and what orders rows within a table. Note that `Unknown` outranks `Commensal` — an un-curated organism is treated as more interesting than a confirmed normal-flora one.
+The **severity rank** (`_category_severity()` in `create_report.py`) is what breaks ties when a species roll-up has to choose one label for several strains, and what orders rows within a table. Note that `Unknown` outranks `Commensal`, because an un-curated organism is treated as more interesting than a confirmed normal-flora one.
 
 ---
 
@@ -124,8 +124,8 @@ flowchart TD
 
 | `annClass` | Meaning | How to read it |
 |---|---|---|
-| **Direct** | The sample site matched this organism's `pathogenic_sites` or `commensal_sites` | Strongest annotation — the sheet has site-specific evidence for exactly this scenario |
-| **Derived** | No site match; fell back to `general_classification`, or the label came from a *parent taxon* via lineage traversal | Weaker — the label is about the organism in general, not about this body site |
+| **Direct** | The sample site matched this organism's `pathogenic_sites` or `commensal_sites` | Strongest annotation: the sheet has site-specific evidence for exactly this scenario |
+| **Derived** | No site match; fell back to `general_classification`, or the label came from a *parent taxon* via lineage traversal | Weaker: the label is about the organism in general, not about this body site |
 | **Mixed** | A species/genus roll-up whose member strains resolved to more than one category | Expand the group; the roll-up shows the highest-severity member |
 
 ### Lineage fallback
@@ -172,7 +172,7 @@ flowchart TD
     style F fill:#EAF1F5
 ```
 
-**Interpretation:** the tag is not a verdict. A single skin organism at low abundance in one of two blood draws reads as contamination; the same organism at high TASS with even coverage, or matching a device-infection picture, reads as real. TaxTriage surfaces it and lets you decide — it does not suppress it.
+**Interpretation:** the tag is not a verdict. A single skin organism at low abundance in one of two blood draws reads as contamination; the same organism at high TASS with even coverage, or matching a device-infection picture, reads as real. TaxTriage shows it and lets you decide; it does not suppress it.
 
 ---
 
@@ -200,7 +200,7 @@ flowchart TD
 
 ### Body-site pre-filtering in `get_top_hits.py`
 
-Before any alignment happens, the sheet is filtered to rows whose `pathogenic_sites` include the sample's site — so a nasal sample doesn't force-include the entire gut pathogen list. If that filter returns **zero** rows (typical for `environmental` samples, which have no site column), the pipeline falls back to `general_classification` with no site restriction rather than silently dropping everything.
+Before any alignment happens, the sheet is filtered to rows whose `pathogenic_sites` include the sample's site, so a nasal sample doesn't force-include the entire gut pathogen list. If that filter returns **zero** rows (typical for `environmental` samples, which have no site column), the pipeline falls back to `general_classification` with no site restriction rather than silently dropping everything.
 
 ### Flags that control category behaviour
 
@@ -213,13 +213,13 @@ Before any alignment happens, the sheet is filtered to rows whose `pathogenic_si
 | `--remove_commensal` | Drop commensal taxids from candidates *before* download/alignment (ignored for sterile sites) |
 | `--pathogens <path>` | Use a custom sheet with your own `general_classification` values |
 
-Hidden categories are listed by name in the report legend so a reader knows what was suppressed. **Nothing is ever hidden from the tabular outputs** — `<sample>.odr.txt` and `<sample>.odr.xlsx` always contain every organism in every category, regardless of the flags. If a category is missing from the PDF, it is still in the spreadsheet.
+Hidden categories are listed by name in the report legend so a reader knows what was suppressed. **Nothing is ever hidden from the tabular outputs**: `<sample>.odr.txt` and `<sample>.odr.xlsx` always contain every organism in every category, regardless of the flags. If a category is missing from the PDF, it is still in the spreadsheet.
 
 `make_report.py` accepts `--microbial_category` to filter aggregated multi-sample reports to a subset of categories (or `all`).
 
 ### High-consequence overrides everything
 
-The separate `high_consequence` column (179 of 1,702 rows: select agents, category A/B threats) forces an organism into the PDF **regardless of category visibility flags or TASS cutoff**. It is orthogonal to the category axis — a high-consequence organism can be any category, and is never suppressed.
+The separate `high_consequence` column (179 of 1,702 rows: select agents, category A/B threats) forces an organism into the PDF **regardless of category visibility flags or TASS cutoff**. It works independently of the category axis, so a high-consequence organism can be any category and is never suppressed.
 
 ---
 
@@ -244,22 +244,22 @@ The separate `high_consequence` column (179 of 1,702 rows: select agents, catego
 A practical triage order for the PDF and the [Interactive Report](Interactive-Report):
 
 1. **High-consequence rows first**, whatever their category or score.
-2. **Primary + Direct (crimson)** above the sample-type TASS cutoff — the headline findings.
-3. **Primary + Derived (orange)** — real pathogens, but annotated for a different body site. Ask whether the site makes sense.
+2. **Primary + Direct (crimson)** above the sample-type TASS cutoff. These are the headline findings.
+3. **Primary + Derived (orange)**: real pathogens, but annotated for a different body site. Ask whether the site makes sense.
 4. **Opportunistic**, weighted by the sample type and what you know about the host.
-5. **Anything under the "Potential Contaminants" separator** — flora at a sterile site; adjudicate with abundance, coverage evenness, and replicate draws.
-6. **Potential / Unknown** — only when the above is empty or the clinical picture is unresolved.
+5. **Anything under the "Potential Contaminants" separator**: flora at a sterile site. Adjudicate with abundance, coverage evenness, and replicate draws.
+6. **Potential / Unknown**: only when the above is empty or the clinical picture is unresolved.
 
 Two failure modes worth naming:
 
 - **Reading category as confidence.** It isn't. Sort by TASS *within* a category, not across categories.
-- **Reading Derived as species-specific.** Check `matched_rank` — a genus-level match says much less than a species-level one.
+- **Reading Derived as species-specific.** Check `matched_rank`, because a genus-level match says much less than a species-level one.
 
 ---
 
 ## 8. Curating categories
 
-To change how an organism is categorised, edit the sheet — no code change is needed. See [Contributing](Contributing#adding-organisms-to-the-pathogen-sheet).
+To change how an organism is categorised, edit the sheet. No code change is needed. See [Contributing](Contributing#adding-organisms-to-the-pathogen-sheet).
 
 - Set `general_classification` to exactly one of `primary`, `opportunistic`, `potential`, `commensal` (lowercase in the sheet; the pipeline capitalises it). Unrecognised values normalise to `Unknown`.
 - Prefer adding `pathogenic_sites` / `commensal_sites` over changing `general_classification`. Site columns make the annotation conditional and correct across sample types; changing the general class changes it everywhere.
@@ -273,9 +273,9 @@ To propose changes to the shipped sheet, open a GitHub issue.
 
 ## Further Reading
 
-- [Output](Output#pathogen-sheet) — pathogen-sheet columns and report file layout
-- [TASS Scoring](TASS-Scoring) — the confidence axis, which is independent of category
-- [CLI Parameters](CLI-Parameters#pathogen-discovery-and-reporting-filters) — `--show_*`, `--remove_commensal`, `--pathogens`
-- [Interactive Report](Interactive-Report) — category filters and colouring in the HTML report
-- [Novelty Detection](Novelty-Detection) — what happens to high-signal `Unknown` organisms
-- [Contributing](Contributing#adding-organisms-to-the-pathogen-sheet) — adding or re-categorising organisms
+- [Output](Output#pathogen-sheet): pathogen-sheet columns and report file layout
+- [TASS Scoring](TASS-Scoring): the confidence axis, which is independent of category
+- [CLI Parameters](CLI-Parameters#pathogen-discovery-and-reporting-filters): `--show_*`, `--remove_commensal`, `--pathogens`
+- [Interactive Report](Interactive-Report): category filters and colouring in the HTML report
+- [Novelty Detection](Novelty-Detection): what happens to high-signal `Unknown` organisms
+- [Contributing](Contributing#adding-organisms-to-the-pathogen-sheet): adding or re-categorising organisms
