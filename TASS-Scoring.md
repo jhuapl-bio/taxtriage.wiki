@@ -835,6 +835,8 @@ Where $p$ = `score_power`. Some examples:
 - $p = 0.3$: score 0.09 → 0.52, score 0.95 → 0.98 (dramatically rises low scores)
 - $p = 1.0$: no change (default — the score passes through as-is)
 
+The transform is **not** applied uniformly across organisms: a per-record `score_power_scale` derived from ANI grouping determines how much of it each organism receives. See [11.6](#116-ani-aware-score-power-scaling).
+
 ### 9.6 Final Clamping
 
 ```math
@@ -985,6 +987,8 @@ create_report.py \
 
 ## 11. Aggregation Levels
 
+TASS answers two related but distinct questions: **how strong is the evidence for this exact reference or strain**, and **if the strain cannot be resolved, how strong is the evidence for the containing species or genus?** Closely related references share large portions of their genomes, so one read may align equally well to several strains. That ambiguity should reduce confidence in an exact strain, but it should not automatically erase valid evidence for the shared species or genus. Sections 11.4–11.8 cover the conceptual model; 11.1–11.3 cover the mechanics.
+
 Scores are computed at multiple taxonomic levels:
 
 1. **Accession level** — Raw per-reference statistics
@@ -1057,6 +1061,119 @@ The two guards are independent and complementary: size eligibility stops the fab
 | `minhash_reduction` | 0.9580 | 0.0000 |
 | contig fraction | 1/1 | 5/2700 |
 | **species TASS** | **87.86** | **6.11** |
+
+### 11.4 Why ambiguity is rank-dependent
+
+Several references with similar read counts can mean very different things: multiple strains are genuinely present; one strain is present but its reads cross-map to relatives; the reads come from sequence conserved across the species or genus; a small conserved locus is generating a false-positive genome hit; or the database simply contains redundant near-identical references. Raw aligned-read count cannot distinguish these, which is why TASS scores *coherence* of evidence rather than its volume.
+
+The key observation is that a read can be ambiguous at one rank and unambiguous at the next one up:
+
+```text
+Read R maps equally well to:
+  - Species X, strain 1
+  - Species X, strain 2
+  - Species X, strain 3
+```
+
+At the strain level, R cannot identify the correct strain. At the species level every mapping agrees on **Species X**, so R is perfectly good species evidence. This is why `determine_conflicts` builds three removal sets rather than one (11.1): a read is removed only when its ambiguity **crosses the boundary of the rank being scored**.
+
+The intended outcome is a statement like *"the exact strain is unresolved, but the species is strongly supported"* — or, when ambiguity spans species but not genera, *"the species is unresolved, but the genus is strongly supported."*
+
+**Dominance-aware removal at the strain level.** Within a rank, removal is not symmetric (Section 3.6). The reference with the most support in a shared region is treated as the likely source; weaker references lose a larger fraction of their ambiguous reads; a strongly dominant reference is protected from repeated small removals. Without this, one true organism produces a cloud of equally confident false-positive strain hits.
+
+*Conceptual poxvirus example.* One poxvirus is present, but conserved reads align to several related poxvirus references:
+
+| Reference | Raw reads | Expected interpretation after conflict handling |
+|---|---:|---|
+| Strain A | 1,100 | broad, coherent coverage; most support retained |
+| Strain B | 420 | much of the support lies in sequence shared with A |
+| Strain C | 390 | much of the support lies in sequence shared with A |
+| Strain D | 360 | narrow coverage in conserved loci |
+| Strain E | 330 | narrow coverage in conserved loci |
+| Strain F | 310 | narrow coverage in conserved loci |
+
+Strain A should retain the strongest breadth, evenness and read support; B–F should lose confidence to the extent their support sits in shared regions. If no reference has convincing strain-specific evidence, every strain score may stay modest even while the parent taxon is well supported. Nothing here is poxvirus-specific — it falls out of the general shared-sequence, dominance, breadth and rank-aware logic.
+
+**Parent scores are recalculated, not inherited.** After strain-level processing, `match_paths.py` groups strains into species (`subkey`) and genus (`toplevelkey`) records; `calculate_normalized_groups()` reconstructs aggregate evidence and the group then passes through `calculate_aggregate_scores()` and `compute_tass_score()`. A parent score is therefore *not* `mean(child TASS)` and *not* `max(child TASS)` — it is `TASS(reconstructed parent-level evidence)`, computed from parent-level retained reads, breadth, Gini, minhash retention, MAPQ reliability, abundance and sibling disparity. This is the reason weak strain resolution does not imply weak species or genus detection.
+
+### 11.5 Conditional MAPQ relief at the parent rank
+
+Low MAPQ normally reduces confidence, and rightly so — it means the aligner could not place the read confidently. But at the species or genus level, low MAPQ is often caused by *redundant members of the same valid group*: the uncertainty is about which **reference copy** the read came from, not about which **organism**. Crushing parent breadth by that MAPQ wrongly tanks a species that is confidently present.
+
+`calculate_normalized_groups()` therefore lifts the effective high-MAPQ fraction toward 1.0, but only when all three conditions hold:
+
+1. the record is a real group aggregation with union coverage engaged (a `group_covered_bp_override` exists for this group);
+2. the group has more than one member, so multimapping is expected;
+3. minhash **independently** confirms the genome is present (aggregated `minhash_score` > 0).
+
+```math
+\text{redundancy} = 1 - \frac{1}{n_{\text{members}}}
+\qquad
+\text{relief} = \text{clamp}\big(\text{minhash} \times \text{redundancy},\; 0,\; 1\big)
+```
+
+```math
+\boxed{h_{\text{eff}} = h + (1 - h)\cdot\text{relief}}
+```
+
+where $h$ is the raw `highmapq_fraction` and $h_{\text{eff}}$ is stored as `highmapq_fraction_effective` and used in place of $h$ in the breadth MAPQ scaling of Section 5.3. Redundancy is 0.5 at two members, 0.67 at three, 0.75 at four — so relief saturates slowly and never exceeds what minhash independently supports.
+
+This is not a blanket rescue. A single-member group gets **no** relief at all, and a group with weak minhash support gets almost none. It is the mechanism behind the *Salmonella* result quoted in 11.2 (`highmapq_fraction` 0.13, coverage 1.0, minhash 1.0 → species TASS unstuck from ~77).
+
+### 11.6 ANI-aware score-power scaling
+
+The optional power transform of Section 9.5 does not apply uniformly. `match_paths.py` pre-computes a per-organism `score_power_scale` that controls how much of the transform each record receives.
+
+Grouping is ANI-first: when an ANI matrix is available, organisms connected by ANI ≥ `--ani_threshold` are unioned into a group (transitive closure via union-find); otherwise the code falls back to `toplevelkey` grouping. Within each group:
+
+```math
+\text{score\ power\ scale} = \frac{\text{reads}_{\text{this}}}{\sum_{\text{group}} \text{reads}}
+\qquad
+p_{\text{eff}} = 1 - (1 - p)\cdot\text{score\ power\ scale}
+```
+
+where $p$ = `score_power`. Reading off the endpoints: a scale of 1 gives the full transform ($p_{\text{eff}} = p$), a scale of 0 makes it a no-op ($p_{\text{eff}} = 1$). So a sole organism in its ANI group gets the full recalibration, while one of five near-identical *Shigella* gets almost none.
+
+Important implications:
+
+- `score_power_scale` **does not divide the TASS score** — it only modulates an exponent;
+- it has no effect whatsoever when `score_power = 1.0` (the default);
+- the underlying breadth, minhash, Gini and disparity metrics remain the whole basis of the score.
+
+At the species and genus level the aggregate record normally represents the entire group and receives a scale of `1.0`. If ANI links several nominal parent groups into a larger super-group, proportional scaling is applied at the aggregate level too — conservative, but it means extreme cross-taxid similarity can still limit parent-rank recalibration.
+
+### 11.7 Worked example: six near-identical strains
+
+Six strains of one species receive nearly equal counts because most reads map equally well to all six:
+
+```text
+Strain 1: 103 reads      Strain 4:  99 reads
+Strain 2: 101 reads      Strain 5:  98 reads
+Strain 3: 100 reads      Strain 6:  97 reads
+```
+
+**Strain level.** No strain dominates, so sibling disparity is weak, strain-specific retention after conflict removal is reduced, and MAPQ is low because the aligner cannot choose a reference. With ~600 reads in the similarity group each strain's proportion is ≈ `100/600` = 0.167, so each receives only about one-sixth of the score-power effect when that transform is enabled (11.6) — which, again, does not divide TASS by six.
+
+**Species level.** All six mappings agree on the species, so aggregation retains reads ambiguous only among those six strains (11.1), restores the species-level pre-MAPQ read count and rank-aware breadth (11.2), applies conditional MAPQ relief now that minhash supports the group (11.5), recomputes Gini over aggregate coverage, and calculates a fresh species TASS. **Low or moderate strain scores with a high species score is the correct output here**, not a bug.
+
+**Genus level.** Computed independently with genus-aware retention. If ambiguity spans several species of one genus, low strain / moderate species / high genus is a valid and informative pattern. The parent score reflects support for the shared taxon; it does not assert that every child reference is present.
+
+### 11.8 Interpreting discordant rank scores
+
+| Pattern | Typical interpretation |
+|---|---|
+| High strain, high species, high genus | Strong evidence extending to the exact reference or strain |
+| Low strain, high species, high genus | Species is supported, but strain assignment is ambiguous |
+| Low strain, low/moderate species, high genus | Genus is supported, but species resolution is weak |
+| Similar moderate scores across many strains | Redundant references or unresolved cross-mapping |
+| High read count, low breadth/evenness, low TASS | Conserved-region or localized false-positive pattern |
+| One dominant strain broad; siblings low | Likely true strain with cross-mapped minor references |
+| Species 80+ while every strain scores < 10 | Diagnostic signature of the scaffold-breadth artefact — see [11.3](#113-size-eligibility-for-the-representative-coverage-maximum) |
+| All ranks low | Insufficient or incoherent evidence |
+
+**Limitations.** A parent score is not guaranteed to be high merely because several child references received reads. Species or genus TASS may legitimately stay low when ambiguity crosses the rank boundary; coverage is confined to a small conserved region; minhash support is weak; aggregate coverage is sparse or highly concentrated; a fragmented assembly offers no eligible representative accession (11.3); classifier or abundance evidence conflicts with alignment evidence; the configured weights emphasise metrics that remain weak; ANI links several nominal parent taxa into one ambiguity group; or too few strains survive the minimum-read filter.
+
+The design goal is **not** "always promote ambiguous strains to a high parent score." It is: *re-evaluate ambiguous evidence at the highest taxonomic rank where it is coherent, and score that rank from its own evidence.*
 
 ---
 
