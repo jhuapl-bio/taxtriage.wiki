@@ -49,7 +49,7 @@ sample,platform,fastq_1,fastq_2,sequencing_summary,trim,type
 ont_survey,,ERR1160846,,,FALSE,stool
 ```
 
-Note what you do **not** have to supply. `--fastq_2` is unnecessary because paired-end layout is read from the archive's actual file listing rather than guessed, and `--platform` is unnecessary because the instrument platform comes from the archive too (`ERR1160846` is an Oxford Nanopore run, so the ONT minimap2 preset is selected for you). Fill either one in only if you want to override what the archive reports. If you omit `--sample`, the accession itself becomes the sample name.
+Note what you do **not** have to supply. `--fastq_2` is unnecessary because paired-end layout is read from the archive's actual file listing rather than guessed, and `--platform` is unnecessary because the instrument platform comes from the archive too, which in turn selects the right minimap2 preset (`ILLUMINA`, `OXFORD` for Oxford Nanopore, or `PACBIO`). Fill either one in only if you want to override what the archive reports. If you omit `--sample`, the accession itself becomes the sample name.
 
 ### One accession, many samples
 
