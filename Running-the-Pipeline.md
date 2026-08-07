@@ -26,6 +26,61 @@ work/               # Intermediate working files per process
 
 ---
 
+## Running Straight from an SRA / ENA Accession
+
+You do not need to download reads yourself. Wherever TaxTriage accepts a FASTQ path it also accepts a public archive accession, and it will resolve, fetch and feed the reads in as if you had supplied local files.
+
+For a single sample, pass the accession to `--fastq_1` instead of a path:
+
+```bash
+nextflow run https://github.com/jhuapl-bio/taxtriage \
+  --fastq_1 ERR1160846 \
+  --type stool \
+  --sample ont_survey \
+  --outdir ./results \
+  -profile local,docker \
+  -resume
+```
+
+That is the same run as this row in a samplesheet, so use whichever fits your workflow:
+
+```
+sample,platform,fastq_1,fastq_2,sequencing_summary,trim,type
+ont_survey,,ERR1160846,,,FALSE,stool
+```
+
+Note what you do **not** have to supply. `--fastq_2` is unnecessary because paired-end layout is read from the archive's actual file listing rather than guessed, and `--platform` is unnecessary because the instrument platform comes from the archive too (`ERR1160846` is an Oxford Nanopore run, so the ONT minimap2 preset is selected for you). Fill either one in only if you want to override what the archive reports. If you omit `--sample`, the accession itself becomes the sample name.
+
+### One accession, many samples
+
+Run accessions (`SRR`, `ERR`, `DRR`) give you one sample. Every other accession level expands into one pipeline sample per child run, which is the main thing to be aware of before launching:
+
+```bash
+nextflow run https://github.com/jhuapl-bio/taxtriage \
+  --fastq_1 PRJNA681875 \
+  --type stool \
+  --sample whole_project \
+  --outdir ./results \
+  -profile local,docker \
+  -resume
+```
+
+This does not produce one sample called `whole_project`. It produces one sample per run in the project, each named `<sample>_<run_accession>` (`whole_project_SRR13191701`, `whole_project_SRR13191702`, and so on) so the names stay unique and you can trace any row back to its source run. Everything else you passed, such as `--type stool`, is inherited by all of them. A project can hold hundreds of runs, so check how many you are about to pull before committing the compute.
+
+The same expansion applies to experiment (`SRX`) and sample (`SRS`, `SAMN`) accessions. See [Samplesheet → Accepted accession types](Samplesheet#accepted-accession-types) for the full table.
+
+### Downloads are cached
+
+Reads land in `<outdir>/sra_downloads/<run_accession>/` and are skipped on any later run where they already exist, on a fresh run as well as with `-resume`. Point `--sra_cache_dir` at shared storage so an accession is only ever downloaded once across projects or users:
+
+```bash
+  --sra_cache_dir /shared/sra
+```
+
+For the retrieval mechanics (ENA fast path, sra-tools fallback) see [Samplesheet → SRA / ENA Accessions](Samplesheet#sra--ena-accessions); for `--sra_force_sratools`, `--sra_max_size` and `--ncbi_api_key` see [CLI Parameters → SRA / ENA Download](CLI-Parameters#sra--ena-download).
+
+---
+
 ## Profiles
 
 Profiles control resource allocation and container runtime. Multiple profiles can be chained with commas (order matters — later profiles override earlier ones):
