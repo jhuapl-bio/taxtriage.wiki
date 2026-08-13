@@ -26,7 +26,8 @@ shortreads,ILLUMINA,examples/data/iss_reads_R1.fastq.gz,examples/data/iss_reads_
 |---|---|---|
 | `sample` | **MANDATORY** | Unique sample name. If the same name appears on multiple rows, those reads are concatenated before processing. Spaces are converted to `_`. |
 | `platform` | **MANDATORY** | Sequencing platform: `ILLUMINA`, `OXFORD`, or `PACBIO`. Defaults to `ILLUMINA` if blank. Other platforms may work as a proxy but are not officially supported. |
-| `fastq_1` | **MANDATORY** | Path to the primary input file. Accepts gzipped or uncompressed FASTQ (`.fastq.gz`, `.fq.gz`, `.fastq`, `.fq`) **or** FASTA (`.fa`, `.fasta`, `.fna`, `.fa.gz`, `.fasta.gz`, `.fna.gz`). May also be a directory of FASTQ files (ONT demux mode), **or an SRA/ENA accession** to download automatically. See [SRA / ENA Accessions](#sra--ena-accessions), [FASTA Input](#fasta-input) and [Multi-File Input](#multi-file-input) for extended options. |
+| `bam` | OPTIONAL | Path to a pre-aligned `.bam`, `.cram` or `.sam` file. When set, the row skips QC, trimming, host removal, classification and reference download, and `fastq_1` is ignored. A sheet must have either this column or `fastq_1`. See [Pre-Aligned Input](#pre-aligned-input-bam-column). |
+| `fastq_1` | **MANDATORY** (unless `bam` is set) | Path to the primary input file. Accepts gzipped or uncompressed FASTQ (`.fastq.gz`, `.fq.gz`, `.fastq`, `.fq`) **or** FASTA (`.fa`, `.fasta`, `.fna`, `.fa.gz`, `.fasta.gz`, `.fna.gz`). May also be a directory of FASTQ files (ONT demux mode), **or an SRA/ENA accession** to download automatically. See [SRA / ENA Accessions](#sra--ena-accessions), [FASTA Input](#fasta-input) and [Multi-File Input](#multi-file-input) for extended options. |
 | `fastq_2` | OPTIONAL | Path to the second FASTQ file for paired-end Illumina reads. Must be gzipped. Ignored when `fastq_1` is FASTA, contains multiple files, or is an accession. |
 | `sequencing_summary` | OPTIONAL | Path to a Nanopore sequencing summary file — enables pycoQC plots. |
 | `trim` | OPTIONAL | `TRUE` or `FALSE` — whether to run adapter trimming on this sample. |
@@ -79,6 +80,30 @@ Downloads are written to `<outdir>/sra_downloads/<run_accession>/` and are **ski
 > ℹ️ A file that happens to be *named* like an accession (e.g. `SRR13191702.fastq.gz`) is still treated as a local path. Only bare accessions — no dots, no slashes — trigger a download.
 
 > ⚠️ **Controls and multi-run accessions.** The `positive`/`negative` columns match on final sample names. If a control is itself given as a project/experiment accession, its samples get the `_<run_accession>` suffix, so point the control columns at the suffixed name (or use a run accession for controls so the name stays exactly what you wrote).
+
+---
+
+## Pre-Aligned Input (`bam` column)
+
+If you have already aligned your reads, add a `bam` column and give the path to a `.bam`, `.cram` or `.sam` file instead of a path in `fastq_1`. Those samples skip QC, trimming, host removal, classification and reference download, going straight to coverage statistics and TASS scoring.
+
+```
+sample,platform,bam,type
+prealigned_a,ILLUMINA,/data/prealigned_a.bam,stool
+prealigned_b,OXFORD,/data/prealigned_b.cram,nasal
+```
+
+A samplesheet must have **either** a `fastq_1` column or a `bam` column. When both are present, a row that fills in `bam` is pre-aligned and its `fastq_1` value is ignored, so the two input styles can be mixed in one sheet:
+
+```
+sample,platform,fastq_1,bam,type
+raw_sample,ILLUMINA,/data/raw_R1.fastq.gz,,stool
+prealigned,ILLUMINA,,/data/prealigned.bam,stool
+```
+
+The FASTQ rows run the full pipeline; only the pre-aligned rows take the short path. `trim` is forced to `false` on pre-aligned rows, and the file does not need to be sorted or indexed beforehand.
+
+Supply `--reference_fasta` (the reference the alignment was made against) whenever you have it. Without it TaxTriage reconstructs the reference from the alignment, which works but biases conflict-based read removal. See [Pre-Aligned Input](Pre-Aligned-Input) for the full guide, including CRAM handling and the consensus parameters.
 
 ---
 

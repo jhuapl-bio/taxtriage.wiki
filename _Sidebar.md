@@ -14,6 +14,7 @@
 ### Usage
 
 - [Samplesheet](Samplesheet)
+- [Pre-Aligned Input](Pre-Aligned-Input)
 - [Running the Pipeline](Running-the-Pipeline)
 - [CLI Parameters](CLI-Parameters)
 

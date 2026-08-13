@@ -23,6 +23,24 @@ See [Samplesheet → SRA / ENA Accessions](Samplesheet#sra--ena-accessions).
 
 ---
 
+## Step 0: Pre-Aligned Input Preparation (Optional)
+
+**Modules:** `PREPARE_BAM`, `BAM_CONSENSUS`
+**Trigger:** any `bam` value (samplesheet column or `--bam`)
+
+Runs in place of read processing, only for samples that arrive pre-aligned.
+
+1. `PREPARE_BAM` normalises the container to BAM (CRAM is decoded, SAM is compressed, BAM is left alone), coordinate-sorts it unless the `@HD SO:` header already says it is sorted, writes a `.csi` index, and emits a primary-read count. `--bam_minmapq` applies a `samtools view -q` filter here if you asked for one.
+2. `BAM_CONSENSUS` runs only when no `--reference_fasta` was supplied, calling `samtools consensus -a` off the alignment so sourmash sketching, the shared-window conflict report and the ANI matrix have bases to work with. References whose consensus is almost entirely `N` are dropped.
+
+The resulting `[meta, bam, csi]` tuple has the same shape as the aligner's own output, so everything downstream is unchanged. A recovered consensus FASTA is fuzzy-matched against the assembly summary exactly like a user-supplied reference, producing the accession → taxid map `match_paths.py` needs.
+
+Pre-aligned samples skip Steps 1 through 5 entirely and are excluded from reference download.
+
+See [Pre-Aligned Input](Pre-Aligned-Input).
+
+---
+
 ## Step 0: Subsampling (Optional)
 
 **Tool:** Khmer Normalization or Seqtk

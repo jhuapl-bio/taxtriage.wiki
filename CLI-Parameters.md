@@ -30,6 +30,23 @@ Applies whenever `--fastq_1` or a samplesheet `fastq_1` cell holds an accession.
 | `--sra_max_size <size>` | Value passed to `prefetch --max-size` (e.g. `50G`). Defaults to `u` (unlimited). |
 | `--ncbi_api_key <key>` | Optional NCBI eutils API key. Raises the rate limit when expanding accessions ENA doesn't know about. |
 
+### Pre-Aligned Input (BAM / CRAM / SAM)
+
+Start from reads you have already aligned. Pre-aligned samples skip QC, trimming, host removal, classification and reference download. See [Pre-Aligned Input](Pre-Aligned-Input) for the full guide.
+
+| Parameter | Description |
+|---|---|
+| `--bam <path>` | Pre-aligned `.bam`, `.cram` or `.sam` file. Single-sample shortcut; the samplesheet equivalent is a `bam` column. Sorting and indexing are handled for you. |
+| `--bam_minmapq <int>` | Optional MAPQ filter applied to pre-aligned input. Unset (the default) takes the alignment as given; `--minmapq` is not applied to it. |
+| `--cram_reference <path>` | Reference FASTA used to decode CRAM input, when it differs from `--reference_fasta`. |
+| `--bam_consensus <bool>` | Recover reference sequence from the alignment with `samtools consensus` so sourmash/ANI have bases to work with. Auto-enabled when a BAM sample has no `--reference_fasta`; set `false` to run without the minhash/conflict component instead. |
+| `--consensus_min_depth <int>` | `samtools consensus -d`: minimum read depth to call a base. Default `1`. |
+| `--consensus_min_bases <int>` | Drop consensus records with fewer than this many non-`N` bases. Default `500`. |
+| `--consensus_min_mapq <int>` | `samtools consensus --min-MQ`. Unset by default. |
+| `--consensus_mode <simple\|bayesian>` | `samtools consensus -m`. Default `simple`. |
+
+> Supply `--reference_fasta` (the reference the alignment was made against) whenever you have it. A consensus derived from the alignment overstates similarity between related organisms and makes conflict-based read removal more aggressive.
+
 ---
 
 ## Workflow Control and Execution

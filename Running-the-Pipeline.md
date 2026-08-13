@@ -81,6 +81,29 @@ For the retrieval mechanics (ENA fast path, sra-tools fallback) see [Samplesheet
 
 ---
 
+## Starting from an Alignment You Already Have
+
+If your reads are already aligned, hand TaxTriage the BAM instead of FASTQ and it skips straight to coverage statistics and scoring:
+
+```bash
+nextflow run https://github.com/jhuapl-bio/taxtriage \
+  --bam my_sample.bam \
+  --reference_fasta refs.fasta \
+  --type stool \
+  --sample my_sample \
+  --outdir ./results \
+  -profile local,docker \
+  -resume
+```
+
+`.cram` and `.sam` work too, and the file does not need to be sorted or indexed first. The samplesheet equivalent is a `bam` column, which can be mixed with ordinary `fastq_1` rows in the same sheet.
+
+Pre-aligned samples skip read QC, trimming, host removal, classification and reference download, so no Kraken2 database is needed for a BAM-only run. De novo assembly, VF/AMR annotation and novelty detection are unavailable for them, since all three need raw reads.
+
+Pass `--reference_fasta` pointing at whatever the alignment was made against whenever you can. A BAM header carries reference names and lengths but no bases, and without a reference TaxTriage has to reconstruct one from the alignment, which skews conflict-based read removal. See [Pre-Aligned Input](Pre-Aligned-Input) for the full picture.
+
+---
+
 ## Profiles
 
 Profiles control resource allocation and container runtime. Multiple profiles can be chained with commas (order matters — later profiles override earlier ones):
