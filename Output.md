@@ -107,7 +107,7 @@ Aggregated report across all samples, including:
 
 The main deliverable. Example report:
 
-<img src="images/pathogens.report.example.png" width="60%">
+<img src="images/odr_pdf.png" width="60%">
 
  Each table row is one detected organism with the following key columns:
 
