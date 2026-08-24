@@ -109,6 +109,8 @@ The main deliverable. Example report:
 
 <img src="https://raw.githubusercontent.com/jhuapl-bio/taxtriage/main/docs/images/odr_pdf.png" width="60%">
 
+<img src="https://raw.githubusercontent.com/jhuapl-bio/taxtriage/main/docs/images/odr_report_2.png" width="60%">
+
  Each table row is one detected organism with the following key columns:
 
 | Column | Description |
