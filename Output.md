@@ -113,27 +113,13 @@ The main deliverable. Example report:
 
 | Column | Description |
 |---|---|
-| **Detected Organism** | Organism name |
-| **Specimen ID** | NCBI Taxid |
-| **Sample Type** | body site (blood, stool, etc.) |
-| **% Reads** | Percentage of total reads assigned |
-| **# Reads Aligned** | Reads mapped above minimum MAPQ |
-| **% Aligned Reads** | Fraction of dataset aligned |
-| **Coverage** | Fraction of reference genome covered |
-| **HHS Percentile** | Abundance rank vs. HMP healthy human dataset |
-| **IsAnnotated** | Present in pathogen sheet |
-| **Microbial Category** | Unknown / Commensal / Primary / Opportunistic / Potential — see [Microbial Categories](Microbial-Categories) |
-| **High Consequence** | Always shown in PDF regardless of TASS cutoff |
-| **Gini Coefficient** | Coverage distribution inequality (0=uneven, 1=uniform) |
-| **Mean BaseQ** | Average base quality across aligned reads |
-| **Mean MapQ** | Average mapping quality of aligned reads |
-| **Mean Coverage** | Mean coverage across all contigs/chromosomes |
-| **Mean Depth** | Mean depth across all positions |
-| **Minhash Score** | False-positive penalty score |
-| **Breadth Weight Score** | Log-based breadth of coverage component |
-| **TASS Score** | Final combined confidence score (0–1) |
-| **K2 Reads** | Number of Kraken2-assigned reads |
-| **Siblings Score** | Read abundance vs. related organisms in same genus |
+| **Organism** | Detected organism with associated annotation, taxID, and taxonomic rank |
+| **TASS Score** | Confidence score for organism detection (0–100), with higher values indicating greater confidence |
+| **Classifier Reads** | Number of reads assigned to the organism by Kraken2/Centrifuge |
+| **Aligned Reads** | Number and percentage of total sample reads that align to the organism's reference genome |
+| **RPM** | Reads Per Million (RPM), a normalized abundance metric that enables comparison across samples |
+| **% Coverage** | Percentage of the organism's genome covered by aligned reads |
+| **Control Comparison** | Displays an organism's TASS score relative to control samples |
 
 See [TASS Scoring](TASS-Scoring) for full definitions of each metric.
 
